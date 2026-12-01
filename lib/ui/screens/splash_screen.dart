@@ -208,7 +208,7 @@ class _RoyalCobaltAscendPainter extends CustomPainter {
 
     final bgPaint = Paint()
       ..shader = const LinearGradient(
-        colors: [Color(0xFF0D47A1), Color(0xFF1A73E8)],
+        colors: [Color(0xFF2A5BC4), Color(0xFF437CEF)],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ).createShader(rect);

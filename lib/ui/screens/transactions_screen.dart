@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_config.dart';
 import '../../core/utils/icon_mapper.dart';
 import '../../data/preferences/user_preferences.dart';
 import '../../data/repository/kasku_repository.dart';
 import '../../domain/models/transaction_models.dart';
 import '../components/add_transaction_sheet.dart';
+import '../components/apple_components.dart';
 import '../components/feature_tutorial_overlay.dart';
 import '../components/top_notif.dart';
 
@@ -326,91 +328,85 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           final dStr = DateFormat('dd MMM yyyy • HH:mm', 'id_ID')
                               .format(DateTime.fromMillisecondsSinceEpoch(tx.date));
 
-                          return GestureDetector(
+                          return AppleCard(
+                            cornerRadius: 20,
+                            padding: const EdgeInsets.all(14),
                             onTap: () => widget.onTransactionClick(tx.id),
-                            child: Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: AppColors.monzoSurface,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: AppColors.monzoBorder),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color: catColor.withOpacity(0.14),
-                                      borderRadius: BorderRadius.circular(13),
-                                    ),
-                                    child: Icon(
-                                      mapIconName(tx.categoryIcon),
-                                      color: catColor,
-                                      size: 21,
-                                    ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: ShapeDecoration(
+                                    color: catColor.withOpacity(0.12),
+                                    shape: AppColors.squircle(12),
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          tx.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 14.5,
-                                            color: AppColors.monzoTextPrimary,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${tx.categoryName} • ${tx.accountName}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.monzoTextSecondary,
-                                          ),
-                                        ),
-                                        Text(
-                                          dStr,
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: AppColors.monzoTextTertiary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                  child: Icon(
+                                    mapIconName(tx.categoryIcon),
+                                    color: catColor,
+                                    size: 20,
                                   ),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '${isExp ? '-' : '+'}${formatRupiah(tx.amount)}',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                          color: isExp
-                                              ? AppColors.monzoExpenseRed
-                                              : AppColors.monzoIncomeGreen,
+                                        tx.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 14.5,
+                                          color: AppColors.monzoTextPrimary,
                                         ),
                                       ),
-                                      const SizedBox(height: 4),
-                                      GestureDetector(
-                                        onTap: () => _confirmDelete(tx, repo),
-                                        child: const Icon(
-                                          Icons.delete_outline_rounded,
-                                          size: 18,
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${tx.categoryName} • ${tx.accountName}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.monzoTextSecondary,
+                                        ),
+                                      ),
+                                      Text(
+                                        dStr,
+                                        style: const TextStyle(
+                                          fontSize: 11,
                                           color: AppColors.monzoTextTertiary,
                                         ),
                                       ),
                                     ],
                                   ),
-                                ],
-                              ),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      '${isExp ? '-' : '+'}${formatRupiah(tx.amount)}',
+                                      style: AppTheme.monoAmount(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: isExp
+                                            ? AppColors.monzoExpenseRed
+                                            : AppColors.monzoIncomeGreen,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    PressableScale(
+                                      onTap: () => _confirmDelete(tx, repo),
+                                      child: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 18,
+                                        color: AppColors.monzoTextTertiary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                           );
                         },
@@ -463,13 +459,9 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AppleCard(
+      cornerRadius: 20,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.monzoSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.monzoBorder),
-      ),
       child: Row(
         children: [
           Container(
@@ -487,16 +479,16 @@ class _MetricCard extends StatelessWidget {
                   label,
                   style: const TextStyle(
                     fontSize: 11.5,
-                    color: AppColors.monzoTextSecondary,
+                    color: AppColors.monzoTextTertiary,
                   ),
                 ),
                 Text(
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: AppTheme.monoAmount(
                     fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                     color: color,
                   ),
                 ),

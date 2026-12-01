@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
+import 'apple_components.dart';
 
 class NavTabItem {
   final String id;
@@ -63,19 +64,13 @@ class TelegramLiquidGlassBottomBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Container(
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(36),
-            border: Border.all(color: AppColors.telegramBorder, width: 0.5),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.14),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            border: Border.all(color: AppColors.telegramBorder, width: 0.6),
+            boxShadow: AppColors.copilotCardShadow,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Row(
@@ -84,21 +79,22 @@ class TelegramLiquidGlassBottomBar extends StatelessWidget {
               final tab = kaskuNavTabs[index];
               final isSelected = index == currentIndex;
               final itemColor = isSelected
-                  ? AppColors.telegramLightBlue
+                  ? AppColors.copilotBlue
                   : AppColors.telegramInactive;
 
               return Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: PressableScale(
+                  pressedScale: 0.94,
                   onTap: () => onTabSelected(index),
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
+                    duration: const Duration(milliseconds: 170),
+                    curve: EmilCurves.iosDrawer,
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AppColors.telegramActivePill
+                          ? AppColors.copilotBlueSoft
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(28), // Concentric: 36 - 6 = 30
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -106,7 +102,7 @@ class TelegramLiquidGlassBottomBar extends StatelessWidget {
                         Icon(
                           isSelected ? tab.selectedIcon : tab.unselectedIcon,
                           color: itemColor,
-                          size: 23,
+                          size: 22,
                         ),
                         const SizedBox(height: 2.5),
                         Text(
@@ -115,8 +111,8 @@ class TelegramLiquidGlassBottomBar extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight:
-                                isSelected ? FontWeight.bold : FontWeight.w500,
-                            letterSpacing: -0.2,
+                                isSelected ? FontWeight.w600 : FontWeight.w500,
+                            letterSpacing: 0.1,
                             color: itemColor,
                           ),
                         ),

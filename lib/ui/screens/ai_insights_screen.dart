@@ -105,14 +105,9 @@ class _AiInsightsScreenState extends State<AiInsightsScreen> {
                     const SizedBox(height: 16),
 
                     // CHART CARD
-                    Container(
+                    AppleCard(
                       key: _chartKey,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppColors.monzoSurface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.monzoBorder),
-                      ),
+                      cornerRadius: 24,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -211,14 +206,9 @@ class _AiInsightsScreenState extends State<AiInsightsScreen> {
                     const SizedBox(height: 16),
 
                     // SUMMARY DETAILS CARD
-                    Container(
+                    AppleCard(
                       key: _detailsKey,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppColors.monzoSurface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.monzoBorder),
-                      ),
+                      cornerRadius: 24,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -256,14 +246,9 @@ class _AiInsightsScreenState extends State<AiInsightsScreen> {
                     const SizedBox(height: 16),
 
                     // CATEGORY BREAKDOWN CARD
-                    Container(
+                    AppleCard(
                       key: _categoryKey,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppColors.monzoSurface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.monzoBorder),
-                      ),
+                      cornerRadius: 24,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

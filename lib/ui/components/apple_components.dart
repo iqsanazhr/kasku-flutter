@@ -1,6 +1,54 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 
+/// Emil Design Engineering tactile press feedback:
+/// Subtle scale(0.97) on press with 140ms custom ease-out curve.
+class PressableScale extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final double pressedScale;
+
+  const PressableScale({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.pressedScale = 0.97,
+  });
+
+  @override
+  State<PressableScale> createState() => _PressableScaleState();
+}
+
+class _PressableScaleState extends State<PressableScale> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value && widget.onTap != null) {
+      setState(() => _pressed = value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _setPressed(true),
+      onTapUp: (_) {
+        _setPressed(false);
+        widget.onTap?.call();
+      },
+      onTapCancel: () => _setPressed(false),
+      child: AnimatedScale(
+        scale: _pressed ? widget.pressedScale : 1.0,
+        duration: const Duration(milliseconds: 140),
+        curve: EmilCurves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Copilot Money inspired Squircle Card with multi-layer blue-tinted glass shadow.
 class AppleCard extends StatelessWidget {
   final Widget child;
   final double cornerRadius;
@@ -12,7 +60,7 @@ class AppleCard extends StatelessWidget {
   const AppleCard({
     super.key,
     required this.child,
-    this.cornerRadius = 20,
+    this.cornerRadius = 24,
     this.backgroundColor = AppColors.monzoSurface,
     this.borderColor = AppColors.monzoBorder,
     this.onTap,
@@ -21,30 +69,76 @@ class AppleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
+    final cardBody = Container(
+      decoration: ShapeDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(cornerRadius),
-        border: Border.all(color: borderColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(cornerRadius),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(cornerRadius),
-          child: Padding(
-            padding: padding,
-            child: child,
-          ),
+        shape: AppColors.squircle(
+          cornerRadius,
+          side: BorderSide(color: borderColor, width: 0.7),
         ),
+        shadows: AppColors.copilotCardShadow,
+      ),
+      padding: padding,
+      child: child,
+    );
+
+    if (onTap == null) return cardBody;
+    return PressableScale(onTap: onTap, child: cardBody);
+  }
+}
+
+/// Copilot Money Section Header (e.g. "AKTIVITAS TERBARU" + "Lihat semua >")
+class CopilotSectionHeader extends StatelessWidget {
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onActionTap;
+
+  const CopilotSectionHeader({
+    super.key,
+    required this.title,
+    this.actionLabel,
+    this.onActionTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.7,
+              color: AppColors.monzoTextTertiary,
+            ),
+          ),
+          if (actionLabel != null && onActionTap != null)
+            PressableScale(
+              onTap: onActionTap,
+              child: Row(
+                children: [
+                  Text(
+                    actionLabel!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.monzoTextTertiary,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 16,
+                    color: AppColors.monzoTextTertiary,
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -65,27 +159,27 @@ class AppleAiBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.monzoTealLight,
+        color: AppColors.copilotBlueSoft,
         borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: AppColors.monzoTealBorder, width: 1),
+        border: Border.all(color: AppColors.copilotBlueBorder, width: 0.8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, color: AppColors.monzoTeal, size: 14),
+            Icon(icon, color: AppColors.copilotBlue, size: 14),
             const SizedBox(width: 6),
           ] else ...[
-            const Text('✨', style: TextStyle(fontSize: 12)),
-            const SizedBox(width: 4),
+            const Text('✦', style: TextStyle(fontSize: 12, color: AppColors.copilotBlue)),
+            const SizedBox(width: 5),
           ],
           Text(
             text,
             style: const TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
-              color: AppColors.monzoTeal,
-              letterSpacing: 0.3,
+              color: AppColors.copilotBlue,
+              letterSpacing: 0.2,
             ),
           ),
         ],
@@ -112,30 +206,31 @@ class AppleSegmentedControl<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 44,
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: AppColors.monzoElevated,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: items.map((item) {
           final isSelected = item == selectedItem;
           return Expanded(
-            child: GestureDetector(
+            child: PressableScale(
+              pressedScale: 0.98,
               onTap: () => onItemSelected(item),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
+                duration: const Duration(milliseconds: 180),
+                curve: EmilCurves.iosDrawer,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: isSelected ? AppColors.monzoSurface : Colors.transparent,
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(12), // Concentric: 16 - 4 = 12
                   boxShadow: isSelected
-                      ? [
+                      ? const [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.06),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
+                            color: Color(0x12143352),
+                            blurRadius: 6,
+                            offset: Offset(0, 2),
                           ),
                         ]
                       : null,
@@ -144,7 +239,7 @@ class AppleSegmentedControl<T> extends StatelessWidget {
                   labelProvider(item),
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                     color: isSelected
                         ? AppColors.monzoTextPrimary
                         : AppColors.monzoTextSecondary,

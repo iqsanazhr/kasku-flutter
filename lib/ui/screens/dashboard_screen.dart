@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_config.dart';
 import '../../core/utils/icon_mapper.dart';
 import '../../data/preferences/user_preferences.dart';
@@ -10,6 +12,7 @@ import '../../data/repository/kasku_repository.dart';
 import '../../domain/models/transaction_models.dart';
 import '../../providers/ai_insights_provider.dart';
 import '../components/add_transaction_sheet.dart';
+import '../components/apple_components.dart';
 import '../components/feature_tutorial_overlay.dart';
 import '../components/wallet_manager_sheet.dart';
 
@@ -63,8 +66,7 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen>
-    with SingleTickerProviderStateMixin {
+class _DashboardScreenState extends State<DashboardScreen> {
   bool _isBalanceVisible = true;
   int _selectedBarIndex = -1;
   int _cardRotationOffset = 0;
@@ -115,13 +117,13 @@ class _DashboardScreenState extends State<DashboardScreen>
         upper.contains('DANA') ||
         upper.contains('GOPAY') ||
         upper.contains('OVO')) {
-      return const Color(0xFF0284C7);
+      return const Color(0xFF0369A1);
     }
     if (typeUpper == 'BANK' ||
         upper.contains('BRI') ||
         upper.contains('BCA') ||
         upper.contains('BANK')) {
-      return const Color(0xFF123466);
+      return const Color(0xFF1A3A6E);
     }
     return AppColors.monzoNavy;
   }
@@ -131,7 +133,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     double totalBalance,
     String userName,
   ) {
-    final holder = (userName.trim().isEmpty ? 'BUDI' : userName.trim()).toUpperCase();
+    final holder = (userName.trim().isEmpty ? 'PENGGUNA' : userName.trim()).toUpperCase();
     final cumulative = _CardStackItem(
       id: 'cumulative',
       isCumulative: true,
@@ -143,7 +145,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         'TOTAL SALDO',
         Icons.account_balance_wallet_rounded,
       ),
-      cardColor: AppColors.monzoCoral,
+      cardColor: AppColors.copilotBlue,
     );
 
     final accountCards = accounts.isEmpty
@@ -183,9 +185,21 @@ class _DashboardScreenState extends State<DashboardScreen>
       _dragOffsetY = 0;
       _cardRotationOffset = (_cardRotationOffset + 1) % stackLength;
     });
-    Future.delayed(const Duration(milliseconds: 220), () {
+    Future.delayed(const Duration(milliseconds: 200), () {
       if (mounted) setState(() => _isCycling = false);
     });
+  }
+
+  String _buildSmartAiInsight(double weekNet, List<CategorySpending> catSpendings) {
+    if (catSpendings.isEmpty) {
+      return 'Catat transaksi pertamamu atau pindai struk agar KasKu AI mulai menganalisis arus kasmu.';
+    }
+    final top = catSpendings.first;
+    final pct = (top.percentage * 100).round();
+    if (weekNet < 0) {
+      return '${top.categoryName} menyerap $pct% pengeluaranmu. Tanya KasKu AI untuk strategi penyesuaian anggaran.';
+    }
+    return 'Arus kas 7 hari terakhir surplus! Pengeluaran terbesar ada di ${top.categoryName} ($pct%).';
   }
 
   @override
@@ -210,13 +224,14 @@ class _DashboardScreenState extends State<DashboardScreen>
     final weekIncome = weeklyData.fold<double>(0.0, (s, d) => s + d.income);
     final weekExpense = weeklyData.fold<double>(0.0, (s, d) => s + d.expense);
     final weekNet = weekIncome - weekExpense;
+    final categorySpendings = insights.getCategorySpending();
 
     final tutorialSteps = [
       TutorialStep(
         id: 'card_stack',
         title: 'Tumpukan Kartu & Saldo',
         description:
-            'Pantau saldo kumulatif atau geser ke bawah untuk melihat masing-masing dompet & rekening bank milikmu. Kamu juga bisa mengetuk ikon mata untuk menyembunyikan saldo.',
+            'Pantau saldo kumulatif atau geser cepat ke bawah untuk beralih antar dompet. Ketuk ikon mata untuk menyembunyikan saldo.',
         category: 'Dompet',
         icon: Icons.credit_card_rounded,
         targetKey: _cardStackKey,
@@ -225,7 +240,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         id: 'action_pills',
         title: 'Aksi Catat & Kelola Kas',
         description:
-            "Tekan 'Catat Kas' untuk menambah pemasukan atau pengeluaran baru dengan cepat, atau tombol 'Dompet' untuk mengelola daftar rekening.",
+            "Tekan 'Catat Kas' untuk input manual / AI cepat, atau 'Kelola Dompet' untuk mengatur rekening bank dan e-wallet.",
         category: 'Transaksi',
         icon: Icons.add_rounded,
         targetKey: _actionPillsKey,
@@ -234,7 +249,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         id: 'cash_flow',
         title: 'Grafik Arus Kas 7 Hari',
         description:
-            'Visualisasi arus kas masuk vs keluar dalam sepekan terakhir. Ketuk diagram batang harian untuk melihat rincian angka surplus atau defisit.',
+            'Visualisasi arus kas masuk vs keluar sepekan terakhir. Ketuk batang grafik untuk rincian angka harian.',
         category: 'Analisis',
         icon: Icons.trending_up_rounded,
         targetKey: _cashFlowKey,
@@ -243,659 +258,778 @@ class _DashboardScreenState extends State<DashboardScreen>
         id: 'ai_button',
         title: 'Asisten KasKu AI',
         description:
-            'Akses asisten AI pintar di sudut kanan atas untuk konsultasi pengelolaan uang, analisis pengeluaran, dan tanya jawab finansial otomatis.',
+            'Akses asisten AI pintar untuk konsultasi keuangan, evaluasi pengeluaran, dan perintah catat otomatis.',
         category: 'AI Pintar',
         icon: Icons.auto_awesome_rounded,
         targetKey: _aiButtonKey,
       ),
     ];
 
-    return Stack(
-      children: [
-        SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              // 1. MONZO TOP APP BAR
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          GestureDetector(
-                            onTap: widget.onNavigateToSettings,
-                            child: Container(
-                              width: 38,
-                              height: 38,
-                              decoration: const BoxDecoration(
-                                color: AppColors.monzoAvatarBg,
-                                shape: BoxShape.circle,
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                userInitial,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              '${_getGreeting()}, ${userName.trim().isEmpty ? "KasKu" : userName.trim()}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.monzoTextPrimary,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Row(
-                      children: [
-                        IconButton(
-                          onPressed: widget.onNavigateToTransactions,
-                          icon: const Icon(
-                            Icons.search_rounded,
-                            color: AppColors.monzoTeal,
-                            size: 22,
-                          ),
-                          constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                          padding: EdgeInsets.zero,
-                        ),
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          key: _aiButtonKey,
-                          onTap: widget.onNavigateToAiChat,
-                          child: Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: AppColors.monzoTealLight,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppColors.monzoTeal.withOpacity(0.35),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.auto_awesome_rounded,
-                              color: AppColors.monzoTeal,
-                              size: 18,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: () => showAddTransactionSheet(context),
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: const BoxDecoration(
-                              color: AppColors.monzoTeal,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.add_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Stack(
+        children: [
+          // ATMOSPHERIC COPILOT BLUE FADE HEADER BACKDROP
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 290,
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: AppColors.copilotAtmosphericHeader,
               ),
+            ),
+          ),
 
-              // 2. SCROLLABLE CONTENT
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
-                  children: [
-                    // CARD STACK
-                    SizedBox(
-                      key: _cardStackKey,
-                      height: 242,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          if (cardStack.length > 1)
-                            Positioned(
-                              top: 4,
-                              left: 0,
-                              right: 0,
-                              child: Transform.scale(
-                                scale: 0.94,
-                                child: Opacity(
-                                  opacity: 0.94,
-                                  child: _MonzoBackCard(
-                                    card: cardStack[1],
-                                    onTap: () => _cycleCardToBack(cardStack.length),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                // 1. COPILOT-STYLE TOP APP BAR ON BLUE FADE
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            PressableScale(
+                              onTap: widget.onNavigateToSettings,
+                              child: Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.20),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withOpacity(0.35),
+                                    width: 1,
                                   ),
                                 ),
-                              ),
-                            ),
-                          Positioned(
-                            top: 38 + _dragOffsetY,
-                            left: 0,
-                            right: 0,
-                            child: GestureDetector(
-                              onVerticalDragUpdate: cardStack.length > 1
-                                  ? (details) {
-                                      setState(() {
-                                        _dragOffsetY = (_dragOffsetY + details.delta.dy * 0.75)
-                                            .clamp(0.0, 100.0);
-                                      });
-                                    }
-                                  : null,
-                              onVerticalDragEnd: cardStack.length > 1
-                                  ? (_) {
-                                      if (_dragOffsetY > 45.0) {
-                                        _cycleCardToBack(cardStack.length);
-                                      } else {
-                                        setState(() => _dragOffsetY = 0.0);
-                                      }
-                                    }
-                                  : null,
-                              child: _MonzoPhysicalCard(
-                                card: cardStack.first,
-                                isBalanceVisible: _isBalanceVisible,
-                                onToggleVisibility: () =>
-                                    setState(() => _isBalanceVisible = !_isBalanceVisible),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    GestureDetector(
-                      onTap: cardStack.length > 1
-                          ? () => _cycleCardToBack(cardStack.length)
-                          : null,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.layers_rounded, size: 13, color: AppColors.monzoTeal),
-                          const SizedBox(width: 6),
-                          Text(
-                            cardStack.length > 1
-                                ? 'Geser kartu ke bawah untuk ganti dompet (${cardStack.length} dompet)'
-                                : 'Dompet Utama KasKu',
-                            style: const TextStyle(
-                              color: AppColors.monzoTeal,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // ACTION PILLS ROW
-                    Row(
-                      key: _actionPillsKey,
-                      children: [
-                        GestureDetector(
-                          onTap: () => showAddTransactionSheet(context),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                            decoration: BoxDecoration(
-                              color: AppColors.monzoCoral,
-                              borderRadius: BorderRadius.circular(100),
-                            ),
-                            child: const Row(
-                              children: [
-                                Icon(Icons.add_rounded, color: Colors.white, size: 15),
-                                SizedBox(width: 5),
-                                Text(
-                                  'Catat Kas',
-                                  style: TextStyle(
+                                alignment: Alignment.center,
+                                child: Text(
+                                  userInitial,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
                                     color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12.5,
+                                    fontSize: 15.5,
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: () => showWalletManagerSheet(context),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                            decoration: BoxDecoration(
-                              color: AppColors.monzoSurface,
-                              borderRadius: BorderRadius.circular(100),
-                              border: Border.all(color: AppColors.monzoBorder),
-                            ),
-                            child: const Row(
-                              children: [
-                                Icon(Icons.credit_card_rounded, color: AppColors.monzoTeal, size: 15),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Dompet',
-                                  style: TextStyle(
-                                    color: AppColors.monzoTextPrimary,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const Spacer(),
-                        GestureDetector(
-                          onTap: () => showWalletManagerSheet(context),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: AppColors.monzoSurface,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: AppColors.monzoBorder),
-                            ),
-                            child: const Icon(
-                              Icons.more_vert_rounded,
-                              color: AppColors.monzoTextSecondary,
-                              size: 18,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 7-DAY CASH FLOW CHART CARD
-                    Container(
-                      key: _cashFlowKey,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppColors.monzoSurface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.monzoBorder),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Column(
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Grafik Arus Kas',
+                                    _getGreeting(),
                                     style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.monzoTextPrimary,
-                                      fontSize: 16.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: Colors.white.withOpacity(0.82),
+                                      fontSize: 11.5,
                                     ),
                                   ),
                                   Text(
-                                    '7 Hari Terakhir',
-                                    style: TextStyle(
-                                      color: AppColors.monzoTextSecondary,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: weekNet >= 0
-                                      ? AppColors.monzoIncomeContainer
-                                      : AppColors.monzoCoralPillLight,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: (weekNet >= 0
-                                            ? AppColors.monzoIncomeGreen
-                                            : AppColors.monzoExpenseRed)
-                                        .withOpacity(0.35),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      weekNet >= 0
-                                          ? Icons.trending_up_rounded
-                                          : Icons.trending_down_rounded,
-                                      size: 13,
-                                      color: weekNet >= 0
-                                          ? AppColors.monzoIncomeGreen
-                                          : AppColors.monzoExpenseRed,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      weekNet >= 0 ? 'Surplus' : 'Defisit',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 11.5,
-                                        color: weekNet >= 0
-                                            ? AppColors.monzoIncomeGreen
-                                            : AppColors.monzoExpenseRed,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    'Masuk: +${formatRupiah(weekIncome, withPrefix: false)}',
+                                    userName.trim().isEmpty ? 'KasKu' : userName.trim(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.monzoIncomeGreen,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    'Keluar: -${formatRupiah(weekExpense, withPrefix: false)}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.monzoExpenseRed,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Text(
-                                '${weekNet >= 0 ? '+' : ''}${formatRupiah(weekNet)}',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: weekNet >= 0
-                                      ? AppColors.monzoIncomeGreen
-                                      : AppColors.monzoExpenseRed,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            height: 135,
-                            child: _HomeCashFlowBarChart(
-                              data: weeklyData,
-                              selectedIndex: _selectedBarIndex,
-                              onBarSelected: (idx) => setState(() {
-                                _selectedBarIndex = _selectedBarIndex == idx ? -1 : idx;
-                              }),
-                            ),
-                          ),
-                          if (_selectedBarIndex >= 0 && _selectedBarIndex < weeklyData.length) ...[
-                            const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF3F7F4),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFFDCE6DF)),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    '${weeklyData[_selectedBarIndex].label}:',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.monzoTextPrimary,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  Text(
-                                    '+${formatRupiah(weeklyData[_selectedBarIndex].income, withPrefix: false)} / -${formatRupiah(weeklyData[_selectedBarIndex].expense, withPrefix: false)}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.monzoTextPrimary,
-                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                      fontSize: 16,
+                                      letterSpacing: -0.2,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                           ],
-                          const SizedBox(height: 10),
-                          const Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  _LegendDot(color: AppColors.monzoIncomeGreen, label: 'Pemasukan'),
-                                  SizedBox(width: 12),
-                                  _LegendDot(color: AppColors.monzoExpenseRed, label: 'Pengeluaran'),
-                                ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Row(
+                        children: [
+                          PressableScale(
+                            onTap: widget.onNavigateToTransactions,
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.16),
+                                shape: BoxShape.circle,
                               ),
-                              Text(
-                                'Ketuk bar untuk rincian',
-                                style: TextStyle(
-                                  color: AppColors.monzoTextTertiary,
-                                  fontSize: 10,
+                              child: const Icon(
+                                Icons.search_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          PressableScale(
+                            key: _aiButtonKey,
+                            onTap: widget.onNavigateToAiChat,
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.22),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withOpacity(0.40),
                                 ),
                               ),
-                            ],
+                              child: const Icon(
+                                Icons.auto_awesome_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          PressableScale(
+                            onTap: () => showAddTransactionSheet(context),
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.add_rounded,
+                                color: AppColors.copilotBlueTop,
+                                size: 21,
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                    ],
+                  ),
+                ),
 
-                    // RECENT ACTIVITY CARD
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppColors.monzoSurface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.monzoBorder),
+                // 2. SCROLLABLE DASHBOARD CONTENT
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 118),
+                    children: [
+                      // FLOATING WALLET CARD STACK (Velocity + Damping aware)
+                      SizedBox(
+                        key: _cardStackKey,
+                        height: 236,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            if (cardStack.length > 1)
+                              Positioned(
+                                top: 2,
+                                left: 0,
+                                right: 0,
+                                child: Transform.scale(
+                                  scale: 0.94,
+                                  child: Opacity(
+                                    opacity: 0.92,
+                                    child: _CopilotBackCard(
+                                      card: cardStack[1],
+                                      onTap: () => _cycleCardToBack(cardStack.length),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            AnimatedPositioned(
+                              duration: Duration(milliseconds: _dragOffsetY == 0 ? 220 : 0),
+                              curve: EmilCurves.iosDrawer,
+                              top: 34 + _dragOffsetY,
+                              left: 0,
+                              right: 0,
+                              child: GestureDetector(
+                                onVerticalDragUpdate: cardStack.length > 1
+                                    ? (details) {
+                                        setState(() {
+                                          // Emil damping at boundary when dragging upward
+                                          final factor = details.delta.dy < 0 ? 0.25 : 0.78;
+                                          _dragOffsetY = (_dragOffsetY + details.delta.dy * factor)
+                                              .clamp(-14.0, 96.0);
+                                        });
+                                      }
+                                    : null,
+                                onVerticalDragEnd: cardStack.length > 1
+                                    ? (details) {
+                                        final vel = details.primaryVelocity ?? 0.0;
+                                        // Momentum-based dismissal: flick velocity OR distance
+                                        if (_dragOffsetY > 42.0 || vel > 350.0) {
+                                          _cycleCardToBack(cardStack.length);
+                                        } else {
+                                          setState(() => _dragOffsetY = 0.0);
+                                        }
+                                      }
+                                    : null,
+                                child: _CopilotHeroWalletCard(
+                                  card: cardStack.first,
+                                  isBalanceVisible: _isBalanceVisible,
+                                  onToggleVisibility: () =>
+                                      setState(() => _isBalanceVisible = !_isBalanceVisible),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Aktivitas Terbaru',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                  color: AppColors.monzoTextPrimary,
-                                ),
+                      const SizedBox(height: 8),
+                      PressableScale(
+                        onTap: cardStack.length > 1
+                            ? () => _cycleCardToBack(cardStack.length)
+                            : null,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.layers_rounded,
+                                size: 13, color: AppColors.copilotBlue),
+                            const SizedBox(width: 6),
+                            Text(
+                              cardStack.length > 1
+                                  ? 'Geser kartu ke bawah untuk ganti dompet (${cardStack.length} dompet)'
+                                  : 'Dompet Utama KasKu',
+                              style: const TextStyle(
+                                color: AppColors.monzoTextSecondary,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 11.5,
                               ),
-                              GestureDetector(
-                                onTap: widget.onNavigateToTransactions,
-                                child: const Text(
-                                  'Lihat Semua',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12.5,
-                                    color: AppColors.monzoTeal,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          if (recentTransactions.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 16),
-                              child: Center(
-                                child: Text(
-                                  'Belum ada transaksi. Ketuk "Catat Kas" untuk memulai!',
-                                  style: TextStyle(
-                                    color: AppColors.monzoTextSecondary,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                            )
-                          else
-                            ListView.separated(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: recentTransactions.length,
-                              separatorBuilder: (_, __) =>
-                                  const Divider(color: AppColors.monzoBorder, height: 18),
-                              itemBuilder: (context, index) {
-                                final tx = recentTransactions[index];
-                                final isExp = tx.type == TransactionType.expense;
-                                final catColor = Color(tx.categoryColor);
-                                final dStr = DateFormat('dd MMM, HH:mm', 'id_ID')
-                                    .format(DateTime.fromMillisecondsSinceEpoch(tx.date));
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
 
-                                return InkWell(
-                                  onTap: () => widget.onTransactionClick(tx.id),
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 40,
-                                        height: 40,
-                                        decoration: BoxDecoration(
-                                          color: catColor.withOpacity(0.14),
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: Icon(
-                                          mapIconName(tx.categoryIcon),
-                                          color: catColor,
-                                          size: 20,
-                                        ),
+                      // DUAL SOFT-PILL ACTIONS (Copilot DISMISS / APPROVE pill language)
+                      Row(
+                        key: _actionPillsKey,
+                        children: [
+                          Expanded(
+                            child: PressableScale(
+                              onTap: () => showWalletManagerSheet(context),
+                              child: Container(
+                                height: 46,
+                                decoration: BoxDecoration(
+                                  color: AppColors.monzoElevated,
+                                  borderRadius: BorderRadius.circular(100),
+                                ),
+                                child: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.account_balance_wallet_outlined,
+                                        color: AppColors.monzoTextPrimary, size: 17),
+                                    SizedBox(width: 7),
+                                    Text(
+                                      'DOMPET',
+                                      style: TextStyle(
+                                        color: AppColors.monzoTextPrimary,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 0.5,
+                                        fontSize: 12,
                                       ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: PressableScale(
+                              onTap: () => showAddTransactionSheet(context),
+                              child: Container(
+                                height: 46,
+                                decoration: BoxDecoration(
+                                  color: AppColors.copilotBlueSoft,
+                                  borderRadius: BorderRadius.circular(100),
+                                  border: Border.all(
+                                      color: AppColors.copilotBlueBorder, width: 0.8),
+                                ),
+                                child: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.add_rounded,
+                                        color: AppColors.copilotBlue, size: 18),
+                                    SizedBox(width: 6),
+                                    Text(
+                                      'CATAT KAS',
+                                      style: TextStyle(
+                                        color: AppColors.copilotBlue,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 0.5,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // COPILOT-STYLE FLOATING AI INSIGHT PILL BANNER
+                      AppleCard(
+                        cornerRadius: 22,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        borderColor: AppColors.copilotBlueBorder,
+                        onTap: widget.onNavigateToAiChat,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: ShapeDecoration(
+                                color: AppColors.copilotBlueSoft,
+                                shape: AppColors.squircle(12),
+                              ),
+                              child: const Icon(
+                                Icons.auto_awesome_rounded,
+                                color: AppColors.copilotBlue,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Saran KasKu AI',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.monzoTextPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _buildSmartAiInsight(weekNet, categorySpendings),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      height: 1.35,
+                                      color: AppColors.monzoTextSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: AppColors.copilotBlue,
+                              size: 20,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // COPILOT-STYLE CIRCULAR BUDGET / CATEGORY RINGS
+                      CopilotSectionHeader(
+                        title: 'Kategori Pengeluaran',
+                        actionLabel: 'Analisis',
+                        onActionTap: widget.onNavigateToInsights,
+                      ),
+                      const SizedBox(height: 10),
+                      AppleCard(
+                        cornerRadius: 24,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                        child: categorySpendings.isEmpty
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 8),
+                                child: Center(
+                                  child: Text(
+                                    'Ring kategori akan muncul otomatis setelah ada pengeluaran.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.monzoTextSecondary,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : SizedBox(
+                                height: 112,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: categorySpendings.length,
+                                  separatorBuilder: (_, __) => const SizedBox(width: 14),
+                                  itemBuilder: (context, idx) {
+                                    final cat = categorySpendings[idx];
+                                    final ringColor = cat.percentage >= 0.40
+                                        ? AppColors.monzoExpenseRed
+                                        : (cat.percentage >= 0.22
+                                            ? AppColors.copilotAmber
+                                            : AppColors.monzoIncomeGreen);
+                                    final catModel = repo.categories
+                                        .where((c) => c.name == cat.categoryName)
+                                        .firstOrNull;
+
+                                    return PressableScale(
+                                      onTap: widget.onNavigateToInsights,
+                                      child: SizedBox(
+                                        width: 74,
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
+                                            SizedBox(
+                                              width: 56,
+                                              height: 56,
+                                              child: CustomPaint(
+                                                painter: _CircularRingPainter(
+                                                  progress: cat.percentage.clamp(0.08, 1.0),
+                                                  color: ringColor,
+                                                ),
+                                                child: Center(
+                                                  child: Icon(
+                                                    mapIconName(catModel?.iconName ?? 'receipt_long'),
+                                                    size: 21,
+                                                    color: AppColors.monzoTextPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
                                             Text(
-                                              tx.title,
+                                              formatRupiah(cat.totalAmount, withPrefix: false),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 14,
+                                              style: AppTheme.monoAmount(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
                                                 color: AppColors.monzoTextPrimary,
                                               ),
                                             ),
                                             Text(
-                                              '${tx.accountName} • $dStr',
+                                              cat.categoryName.split(' ').first,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
-                                                fontSize: 11.5,
-                                                color: AppColors.monzoTextSecondary,
+                                                fontSize: 10.5,
+                                                color: AppColors.monzoTextTertiary,
                                               ),
                                             ),
                                           ],
                                         ),
                                       ),
-                                      Text(
-                                        '${isExp ? '-' : '+'}${formatRupiah(tx.amount)}',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13.5,
-                                          color: isExp
-                                              ? AppColors.monzoExpenseRed
-                                              : AppColors.monzoIncomeGreen,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                        ],
+                                    );
+                                  },
+                                ),
+                              ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 20),
+
+                      // 7-DAY CASH FLOW CHART CARD
+                      CopilotSectionHeader(
+                        title: 'Arus Kas 7 Hari',
+                        actionLabel: 'Detail Tren',
+                        onActionTap: widget.onNavigateToInsights,
+                      ),
+                      const SizedBox(height: 10),
+                      AppleCard(
+                        key: _cashFlowKey,
+                        cornerRadius: 24,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${weekNet >= 0 ? '+' : ''}${formatRupiah(weekNet)}',
+                                      style: AppTheme.monoAmount(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.monzoTextPrimary,
+                                      ),
+                                    ),
+                                    const Text(
+                                      'Arus kas bersih 7 hari terakhir',
+                                      style: TextStyle(
+                                        color: AppColors.monzoTextTertiary,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: weekNet >= 0
+                                        ? AppColors.monzoIncomeGreen
+                                        : AppColors.monzoExpenseRed,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    weekNet >= 0 ? 'Surplus' : 'Defisit',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 11,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Text(
+                                  'Masuk +${formatRupiah(weekIncome, withPrefix: false)}',
+                                  style: AppTheme.monoAmount(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.monzoIncomeGreen,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Text(
+                                  'Keluar -${formatRupiah(weekExpense, withPrefix: false)}',
+                                  style: AppTheme.monoAmount(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.monzoExpenseRed,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 132,
+                              child: _HomeCashFlowBarChart(
+                                data: weeklyData,
+                                selectedIndex: _selectedBarIndex,
+                                onBarSelected: (idx) => setState(() {
+                                  _selectedBarIndex = _selectedBarIndex == idx ? -1 : idx;
+                                }),
+                              ),
+                            ),
+                            if (_selectedBarIndex >= 0 &&
+                                _selectedBarIndex < weeklyData.length) ...[
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.monzoElevated,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      weeklyData[_selectedBarIndex].label,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.monzoTextPrimary,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    Text(
+                                      '+${formatRupiah(weeklyData[_selectedBarIndex].income, withPrefix: false)} / -${formatRupiah(weeklyData[_selectedBarIndex].expense, withPrefix: false)}',
+                                      style: AppTheme.monoAmount(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.monzoTextPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // RECENT ACTIVITY CARD
+                      CopilotSectionHeader(
+                        title: 'Aktivitas Terbaru',
+                        actionLabel: 'Lihat semua',
+                        onActionTap: widget.onNavigateToTransactions,
+                      ),
+                      const SizedBox(height: 10),
+                      AppleCard(
+                        cornerRadius: 24,
+                        child: recentTransactions.isEmpty
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 16),
+                                child: Center(
+                                  child: Text(
+                                    'Belum ada transaksi. Ketuk "CATAT KAS" untuk memulai!',
+                                    style: TextStyle(
+                                      color: AppColors.monzoTextSecondary,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : ListView.separated(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: recentTransactions.length,
+                                separatorBuilder: (_, __) =>
+                                    const Divider(color: AppColors.monzoBorder, height: 20),
+                                itemBuilder: (context, index) {
+                                  final tx = recentTransactions[index];
+                                  final isExp = tx.type == TransactionType.expense;
+                                  final catColor = Color(tx.categoryColor);
+                                  final dStr = DateFormat('dd MMM, HH:mm', 'id_ID')
+                                      .format(DateTime.fromMillisecondsSinceEpoch(tx.date));
+
+                                  return PressableScale(
+                                    pressedScale: 0.985,
+                                    onTap: () => widget.onTransactionClick(tx.id),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 40,
+                                          height: 40,
+                                          decoration: ShapeDecoration(
+                                            color: catColor.withOpacity(0.12),
+                                            shape: AppColors.squircle(12),
+                                          ),
+                                          child: Icon(
+                                            mapIconName(tx.categoryIcon),
+                                            color: catColor,
+                                            size: 19,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                tx.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 14,
+                                                  color: AppColors.monzoTextPrimary,
+                                                ),
+                                              ),
+                                              Text(
+                                                '${tx.accountName} • $dStr',
+                                                style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: AppColors.monzoTextTertiary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Text(
+                                          '${isExp ? '-' : '+'}${formatRupiah(tx.amount)}',
+                                          style: AppTheme.monoAmount(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: isExp
+                                                ? AppColors.monzoTextPrimary
+                                                : AppColors.monzoIncomeGreen,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        if (!userPrefs.isTutorialCompleted && userPrefs.isOnboardingCompleted)
-          FeatureTutorialOverlay(
-            steps: tutorialSteps,
-            currentStepIndex: _tutorialStepIndex,
-            onNext: () => setState(() => _tutorialStepIndex++),
-            onBack: () => setState(() => _tutorialStepIndex--),
-            onSkip: () => userPrefs.setTutorialCompleted(true),
-            onFinish: () => userPrefs.setTutorialCompleted(true),
-          ),
-      ],
+
+          if (!userPrefs.isTutorialCompleted && userPrefs.isOnboardingCompleted)
+            FeatureTutorialOverlay(
+              steps: tutorialSteps,
+              currentStepIndex: _tutorialStepIndex,
+              onNext: () => setState(() => _tutorialStepIndex++),
+              onBack: () => setState(() => _tutorialStepIndex--),
+              onSkip: () => userPrefs.setTutorialCompleted(true),
+              onFinish: () => userPrefs.setTutorialCompleted(true),
+            ),
+        ],
+      ),
     );
   }
 }
 
-class _LegendDot extends StatelessWidget {
+class _CircularRingPainter extends CustomPainter {
+  final double progress;
   final Color color;
-  final String label;
-  const _LegendDot({required this.color, required this.label});
+
+  _CircularRingPainter({required this.progress, required this.color});
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: const TextStyle(color: AppColors.monzoTextSecondary, fontSize: 11),
-        ),
-      ],
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (size.width / 2) - 4;
+    const stroke = 4.2;
+
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = const Color(0xFFE8EEF7)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke,
     );
+
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      2 * math.pi * progress,
+      false,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CircularRingPainter oldDelegate) {
+    return oldDelegate.progress != progress || oldDelegate.color != color;
   }
 }
 
-class _MonzoBackCard extends StatelessWidget {
+class _CopilotBackCard extends StatelessWidget {
   final _CardStackItem card;
   final VoidCallback onTap;
 
-  const _MonzoBackCard({required this.card, required this.onTap});
+  const _CopilotBackCard({required this.card, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressableScale(
       onTap: onTap,
       child: Container(
-        height: 195,
+        height: 192,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: BoxDecoration(
+        decoration: ShapeDecoration(
           color: card.cardColor,
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
+          shape: AppColors.squircle(24),
+          shadows: const [
             BoxShadow(
-              color: const Color(0xFF142232).withOpacity(0.20),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
+              color: Color(0x22143352),
+              blurRadius: 12,
+              offset: Offset(0, 4),
             ),
           ],
         ),
@@ -905,24 +1039,24 @@ class _MonzoBackCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(card.branding.icon, color: Colors.white.withOpacity(0.95), size: 16),
+                Icon(card.branding.icon, color: Colors.white.withOpacity(0.9), size: 15),
                 const SizedBox(width: 8),
                 Text(
                   card.isCumulative ? 'Total Saldo KasKu' : card.title,
                   style: const TextStyle(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                     color: Colors.white,
-                    fontSize: 13.5,
+                    fontSize: 13,
                   ),
                 ),
               ],
             ),
             Text(
               formatRupiah(card.balance, withPrefix: false),
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Colors.white.withOpacity(0.95),
-                fontSize: 13.5,
+              style: AppTheme.monoAmount(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Colors.white.withOpacity(0.92),
               ),
             ),
           ],
@@ -932,12 +1066,12 @@ class _MonzoBackCard extends StatelessWidget {
   }
 }
 
-class _MonzoPhysicalCard extends StatelessWidget {
+class _CopilotHeroWalletCard extends StatelessWidget {
   final _CardStackItem card;
   final bool isBalanceVisible;
   final VoidCallback onToggleVisibility;
 
-  const _MonzoPhysicalCard({
+  const _CopilotHeroWalletCard({
     required this.card,
     required this.isBalanceVisible,
     required this.onToggleVisibility,
@@ -945,21 +1079,21 @@ class _MonzoPhysicalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isWhiteHero = card.isCumulative;
+
     return Container(
-      height: 195,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: BoxDecoration(
-        color: card.isCumulative ? null : card.cardColor,
-        gradient: card.isCumulative ? AppColors.monzoCoralGradient : null,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: (card.isCumulative ? AppColors.monzoTeal : const Color(0xFF0F172A))
-                .withOpacity(0.26),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+      height: 194,
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+      decoration: ShapeDecoration(
+        color: isWhiteHero ? AppColors.monzoSurface : card.cardColor,
+        shape: AppColors.squircle(
+          24,
+          side: BorderSide(
+            color: isWhiteHero ? AppColors.monzoBorder : Colors.white.withOpacity(0.12),
+            width: 0.7,
           ),
-        ],
+        ),
+        shadows: AppColors.copilotCardShadow,
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -968,29 +1102,42 @@ class _MonzoPhysicalCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFF3D58D), Color(0xFFD4AF37)],
-                      ),
-                      borderRadius: BorderRadius.circular(5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isWhiteHero
+                      ? AppColors.copilotBlueSoft
+                      : Colors.white.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(100),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      card.branding.icon,
+                      size: 13,
+                      color: isWhiteHero ? AppColors.copilotBlue : Colors.white,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(Icons.wifi_rounded, color: Colors.white.withOpacity(0.85), size: 18),
-                ],
+                    const SizedBox(width: 5),
+                    Text(
+                      card.isCumulative ? 'TOTAL SALDO' : card.branding.badgeLabel,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                        color: isWhiteHero ? AppColors.copilotBlue : Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const Text(
+              Text(
                 'KasKu',
                 style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  fontSize: 24,
-                  letterSpacing: -0.5,
+                  fontWeight: FontWeight.w700,
+                  color: isWhiteHero ? AppColors.copilotBlueTop : Colors.white,
+                  fontSize: 18,
+                  letterSpacing: -0.4,
                 ),
               ),
             ],
@@ -1001,79 +1148,80 @@ class _MonzoPhysicalCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    isBalanceVisible
-                        ? formatRupiah(card.balance)
-                        : '${CurrencyConfig.instance.getSymbol()}••••••',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      fontSize: 21,
+                  Expanded(
+                    child: Text(
+                      isBalanceVisible
+                          ? formatRupiah(card.balance)
+                          : '${CurrencyConfig.instance.getSymbol()}••••••',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.monoAmount(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
+                        color: isWhiteHero ? AppColors.monzoTextPrimary : Colors.white,
+                      ),
                     ),
                   ),
-                  IconButton(
-                    onPressed: onToggleVisibility,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-                    icon: Icon(
-                      isBalanceVisible ? Icons.visibility_rounded : Icons.visibility_off_rounded,
-                      color: Colors.white.withOpacity(0.85),
-                      size: 17,
+                  PressableScale(
+                    onTap: onToggleVisibility,
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: isWhiteHero
+                            ? AppColors.monzoElevated
+                            : Colors.white.withOpacity(0.16),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        isBalanceVisible
+                            ? Icons.visibility_rounded
+                            : Icons.visibility_off_rounded,
+                        color: isWhiteHero
+                            ? AppColors.monzoTextSecondary
+                            : Colors.white.withOpacity(0.9),
+                        size: 16,
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 2),
               Text(
-                '••••  ••••  ••••  ••••',
+                card.isCumulative ? 'Akumulasi seluruh dompet aktif' : card.title,
                 style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white.withOpacity(0.95),
-                  letterSpacing: 2,
-                  fontSize: 15,
+                  fontSize: 12,
+                  color: isWhiteHero
+                      ? AppColors.monzoTextTertiary
+                      : Colors.white.withOpacity(0.75),
                 ),
               ),
             ],
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Expanded(
-                child: Text(
-                  card.cardholderName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    letterSpacing: 1.2,
-                    fontSize: 13,
-                  ),
+              Text(
+                card.cardholderName,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w600,
+                  color: isWhiteHero
+                      ? AppColors.monzoTextSecondary
+                      : Colors.white.withOpacity(0.9),
+                  letterSpacing: 1.0,
+                  fontSize: 12,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.18),
-                  borderRadius: BorderRadius.circular(100),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(card.branding.icon, size: 12, color: Colors.white),
-                    const SizedBox(width: 5),
-                    Text(
-                      card.branding.badgeLabel,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+              Text(
+                '••••  ••••',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  color: isWhiteHero
+                      ? AppColors.monzoTextTertiary
+                      : Colors.white.withOpacity(0.7),
+                  letterSpacing: 1.5,
+                  fontSize: 12,
                 ),
               ),
             ],
@@ -1111,17 +1259,19 @@ class _HomeCashFlowBarChart extends StatelessWidget {
         final expFrac = (item.expense / maxVal).clamp(0.0, 1.0);
 
         return Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          child: PressableScale(
+            pressedScale: 0.96,
             onTap: () => onBarSelected(i),
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              curve: EmilCurves.easeOut,
               margin: const EdgeInsets.symmetric(horizontal: 2),
               padding: const EdgeInsets.symmetric(vertical: 4),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? AppColors.monzoTealLight.withOpacity(0.6)
+                    ? AppColors.copilotBlueSoft
                     : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -1133,7 +1283,7 @@ class _HomeCashFlowBarChart extends StatelessWidget {
                       children: [
                         Container(
                           width: 8,
-                          height: math.max(4, 92 * incFrac),
+                          height: math.max(4, 90 * incFrac),
                           decoration: BoxDecoration(
                             color: AppColors.monzoIncomeGreen,
                             borderRadius: BorderRadius.circular(4),
@@ -1142,7 +1292,7 @@ class _HomeCashFlowBarChart extends StatelessWidget {
                         const SizedBox(width: 3),
                         Container(
                           width: 8,
-                          height: math.max(4, 92 * expFrac),
+                          height: math.max(4, 90 * expFrac),
                           decoration: BoxDecoration(
                             color: AppColors.monzoExpenseRed,
                             borderRadius: BorderRadius.circular(4),
@@ -1156,10 +1306,10 @@ class _HomeCashFlowBarChart extends StatelessWidget {
                     item.label,
                     style: TextStyle(
                       fontSize: 10.5,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                       color: isSelected
-                          ? AppColors.monzoTeal
-                          : AppColors.monzoTextSecondary,
+                          ? AppColors.copilotBlue
+                          : AppColors.monzoTextTertiary,
                     ),
                   ),
                 ],
