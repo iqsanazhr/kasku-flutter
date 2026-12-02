@@ -23,6 +23,37 @@
 
 ---
 
+## 🎬 Motion Graphics Showcase
+
+<div align="center">
+
+  <img src="docs/motion/kasku_studio6c_v3.gif" alt="KasKu Studio 6C v3 Motion Graphics Preview" width="100%"/>
+
+  <sub><b>KasKu Studio 6C v3 (33 detik)</b> — Dirancang di <b>EffectCraft</b> &amp; <b>Blender 5.1</b>: demo langsung <i>KasKu AI Chat</i>, morph kartu multi-dompet, <i>Command Palette</i>, notifikasi pintar, brankas SQLite lokal, hingga 3D landing-page flyover.</sub>
+
+</div>
+
+---
+
+## 🖼️ Poster Promosi (A3 300 DPI)
+
+<div align="center">
+
+  <a href="docs/poster/kasku_poster_a3.png">
+    <img src="docs/poster/kasku_poster_preview.jpg" alt="Poster Resmi KasKu Flutter A3 300 DPI" width="72%"/>
+  </a>
+
+  <br/>
+  <sub>
+    Unduh versi resolusi cetak penuh:
+    <a href="docs/poster/kasku_poster_a3.png"><b>PNG A3 300 DPI (3.9 MB)</b></a> ·
+    <a href="docs/poster/kasku_poster_a3.pdf"><b>PDF Siap Cetak A3 (720 KB)</b></a>
+  </sub>
+
+</div>
+
+---
+
 ## 📱 Galeri Tampilan Aplikasi
 
 Seluruh tangkapan layar aplikasi di bawah ini diambil langsung dari build terbaru KasKu dan dibingkai dengan **mockup presisi 1:1 iPhone 16 Pro (Natural Titanium)** mengikuti dimensi perangkat keras resmi Apple.
@@ -147,6 +178,12 @@ kasku-flutter/
 │   └── images/
 │       └── kasku_logo.svg              # Logo Royal Cobalt Ascend Bars
 ├── docs/
+│   ├── motion/
+│   │   └── kasku_studio6c_v3.gif       # Preview GIF motion graphics 33 detik (EffectCraft + Blender)
+│   ├── poster/
+│   │   ├── kasku_poster_preview.jpg    # Pratinjau web poster resmi KasKu
+│   │   ├── kasku_poster_a3.png         # Poster master A3 300 DPI
+│   │   └── kasku_poster_a3.pdf         # Poster A3 siap cetak (PDF)
 │   └── screenshots/                    # 11 mockup iPhone 16 Pro 1:1 + hero_showcase.png
 ├── lib/
 │   ├── core/
