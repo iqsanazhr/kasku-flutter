@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/preferences/user_preferences.dart';
 import '../../data/repository/kasku_repository.dart';
 import '../../domain/models/transaction_models.dart';
+import '../components/apple_components.dart';
 
 class _WalletOption {
   final String code;
@@ -91,7 +92,7 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
   Widget build(BuildContext context) {
     return Positioned.fill(
       child: Material(
-        color: const Color(0x66081420),
+        color: const Color(0x660C2036),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -105,17 +106,13 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: Container(
                   padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
+                  decoration: ShapeDecoration(
                     color: AppColors.monzoSurface,
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: AppColors.monzoBorder),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.25),
-                        blurRadius: 24,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
+                    shape: AppColors.squircle(
+                      28,
+                      side: const BorderSide(color: AppColors.monzoBorder, width: 0.7),
+                    ),
+                    shadows: AppColors.copilotCardShadow,
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -124,13 +121,13 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                         width: 54,
                         height: 54,
                         decoration: const BoxDecoration(
-                          color: AppColors.monzoCoralPillLight,
+                          color: AppColors.copilotBlueSoft,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
-                          Icons.wallet_rounded,
-                          color: AppColors.monzoCoral,
-                          size: 28,
+                          Icons.auto_awesome_rounded,
+                          color: AppColors.copilotBlue,
+                          size: 26,
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -138,12 +135,12 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                         'Selamat Datang di KasKu',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.monzoTextPrimary,
                           fontSize: 20,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 5),
                       const Text(
                         'Siapkan profil dan dompet pertamamu untuk mulai mengelola keuangan secara cerdas.',
                         textAlign: TextAlign.center,
@@ -153,46 +150,21 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                           height: 1.4,
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Nama Panggilan',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.monzoTextPrimary,
-                              fontSize: 12.5,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
+                          const CopilotSectionHeader(title: 'Nama Panggilan'),
+                          const SizedBox(height: 8),
                           TextField(
                             controller: _nameController,
                             textCapitalization: TextCapitalization.words,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               hintText: 'cth: Budi / Alex',
-                              hintStyle: const TextStyle(
-                                color: AppColors.monzoTextTertiary,
-                                fontSize: 13.5,
-                              ),
-                              prefixIcon: const Icon(
+                              prefixIcon: Icon(
                                 Icons.person_rounded,
-                                color: AppColors.monzoTeal,
+                                color: AppColors.copilotBlue,
                                 size: 19,
-                              ),
-                              filled: true,
-                              fillColor: AppColors.monzoSurface,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(color: AppColors.monzoBorder),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(color: AppColors.monzoBorder),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(color: AppColors.monzoTeal),
                               ),
                             ),
                           ),
@@ -202,14 +174,7 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Dompet Pertama & Saldo Awal',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.monzoTextPrimary,
-                              fontSize: 12.5,
-                            ),
-                          ),
+                          const CopilotSectionHeader(title: 'Dompet Pertama & Saldo Awal'),
                           const SizedBox(height: 8),
                           Row(
                             children: _options.map((opt) {
@@ -217,25 +182,26 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                               return Expanded(
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 3),
-                                  child: GestureDetector(
+                                  child: PressableScale(
                                     onTap: () {
                                       setState(() {
                                         _selectedWalletType = opt.code;
                                         _walletNameController.text = opt.defaultName;
                                       });
                                     },
-                                    child: Container(
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 160),
+                                      curve: EmilCurves.easeOut,
                                       padding: const EdgeInsets.symmetric(vertical: 10),
                                       decoration: BoxDecoration(
                                         color: selected
-                                            ? AppColors.monzoTealLight
+                                            ? AppColors.copilotBlueSoft
                                             : AppColors.monzoElevated,
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(14),
                                         border: Border.all(
                                           color: selected
-                                              ? AppColors.monzoTeal
+                                              ? AppColors.copilotBlueBorder
                                               : Colors.transparent,
-                                          width: 1.2,
                                         ),
                                       ),
                                       child: Column(
@@ -244,7 +210,7 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                                             opt.icon,
                                             size: 18,
                                             color: selected
-                                                ? AppColors.monzoTeal
+                                                ? AppColors.copilotBlue
                                                 : AppColors.monzoTextSecondary,
                                           ),
                                           const SizedBox(height: 4),
@@ -252,9 +218,11 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                                             opt.label,
                                             style: TextStyle(
                                               fontSize: 11.5,
-                                              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                                              fontWeight: selected
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w500,
                                               color: selected
-                                                  ? AppColors.monzoTeal
+                                                  ? AppColors.copilotBlue
                                                   : AppColors.monzoTextSecondary,
                                             ),
                                           ),
@@ -269,24 +237,18 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                           const SizedBox(height: 10),
                           TextField(
                             controller: _walletNameController,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               labelText: 'Nama Dompet',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
                             ),
                           ),
                           const SizedBox(height: 10),
                           TextField(
                             controller: _balanceController,
                             keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               labelText: 'Saldo Awal (Rp)',
                               hintText: '0',
                               prefixText: 'Rp ',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
                             ),
                           ),
                         ],
@@ -294,22 +256,11 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                       const SizedBox(height: 20),
                       SizedBox(
                         width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton.icon(
-                          onPressed: _isSubmitting ? null : _submit,
-                          icon: const Icon(Icons.arrow_forward_rounded, size: 19),
-                          label: const Text(
-                            'Mulai Gunakan KasKu',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.monzoTeal,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
+                        child: CopilotSoftButton(
+                          label: 'MULAI GUNAKAN KASKU',
+                          icon: Icons.arrow_forward_rounded,
+                          isSolid: true,
+                          onTap: _isSubmitting ? null : _submit,
                         ),
                       ),
                     ],

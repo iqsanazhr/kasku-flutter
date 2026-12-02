@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
+import 'apple_components.dart';
 
 class TutorialStep {
   final String id;
@@ -72,24 +73,28 @@ class FeatureTutorialOverlay extends StatelessWidget {
             Positioned(
               left: 20,
               right: 20,
-              top: showCardAbove ? null : (targetRect != null ? (targetRect.bottom + 18).clamp(80.0, size.height - 260) : size.height * 0.35),
-              bottom: showCardAbove ? (size.height - targetRect.top + 18).clamp(80.0, size.height - 260) : null,
+              top: showCardAbove
+                  ? null
+                  : (targetRect != null
+                      ? (targetRect.bottom + 18).clamp(80.0, size.height - 260)
+                      : size.height * 0.35),
+              bottom: showCardAbove
+                  ? (size.height - targetRect.top + 18)
+                      .clamp(80.0, size.height - 260)
+                  : null,
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 400),
                   child: Container(
                     padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
+                    decoration: ShapeDecoration(
                       color: AppColors.monzoSurface,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: AppColors.monzoBorder),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.24),
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
+                      shape: AppColors.squircle(
+                        24,
+                        side: const BorderSide(
+                            color: AppColors.monzoBorder, width: 0.7),
+                      ),
+                      shadows: AppColors.copilotCardShadow,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -100,23 +105,23 @@ class FeatureTutorialOverlay extends StatelessWidget {
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
+                                  horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
-                                color: AppColors.monzoTealLight,
+                                color: AppColors.copilotBlueSoft,
                                 borderRadius: BorderRadius.circular(100),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(step.icon,
-                                      size: 14, color: AppColors.monzoTeal),
+                                      size: 13, color: AppColors.copilotBlue),
                                   const SizedBox(width: 5),
                                   Text(
                                     step.category,
                                     style: const TextStyle(
                                       fontSize: 11.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.monzoTeal,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.copilotBlue,
                                     ),
                                   ),
                                 ],
@@ -126,8 +131,8 @@ class FeatureTutorialOverlay extends StatelessWidget {
                               '${currentStepIndex + 1} / ${steps.length}',
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.monzoTextSecondary,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.monzoTextTertiary,
                               ),
                             ),
                           ],
@@ -137,7 +142,7 @@ class FeatureTutorialOverlay extends StatelessWidget {
                           step.title,
                           style: const TextStyle(
                             fontSize: 17,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.monzoTextPrimary,
                           ),
                         ),
@@ -145,7 +150,7 @@ class FeatureTutorialOverlay extends StatelessWidget {
                         Text(
                           step.description,
                           style: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 13,
                             color: AppColors.monzoTextSecondary,
                             height: 1.4,
                           ),
@@ -153,46 +158,34 @@ class FeatureTutorialOverlay extends StatelessWidget {
                         const SizedBox(height: 18),
                         Row(
                           children: [
-                            TextButton(
-                              onPressed: onSkip,
-                              child: const Text(
-                                'Lewati',
-                                style: TextStyle(
-                                  color: AppColors.monzoTextSecondary,
-                                  fontWeight: FontWeight.w600,
+                            PressableScale(
+                              onTap: onSkip,
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 8),
+                                child: Text(
+                                  'Lewati',
+                                  style: TextStyle(
+                                    color: AppColors.monzoTextTertiary,
+                                    fontWeight: FontWeight.w500,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ),
                             ),
                             const Spacer(),
                             if (currentStepIndex > 0) ...[
-                              OutlinedButton(
-                                onPressed: onBack,
-                                style: OutlinedButton.styleFrom(
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  side: const BorderSide(
-                                      color: AppColors.monzoBorder),
-                                ),
-                                child: const Text(
-                                  'Kembali',
-                                  style: TextStyle(
-                                      color: AppColors.monzoTextPrimary),
-                                ),
+                              CopilotSoftButton(
+                                label: 'Kembali',
+                                isPrimary: false,
+                                onTap: onBack,
                               ),
                               const SizedBox(width: 8),
                             ],
-                            ElevatedButton(
-                              onPressed: isLast ? onFinish : onNext,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.monzoTeal,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: Text(isLast ? 'Selesai' : 'Lanjut'),
+                            CopilotSoftButton(
+                              label: isLast ? 'Selesai' : 'Lanjut',
+                              isSolid: true,
+                              onTap: isLast ? onFinish : onNext,
                             ),
                           ],
                         ),
@@ -221,23 +214,23 @@ class _SpotlightPainter extends CustomPainter {
 
     if (targetRect != null) {
       final padded = targetRect!.inflate(6);
-      final rrect = RRect.fromRectAndRadius(padded, const Radius.circular(18));
+      final rrect = RRect.fromRectAndRadius(padded, const Radius.circular(20));
       path.addRRect(rrect);
       path.fillType = PathFillType.evenOdd;
     }
 
     canvas.drawPath(
       path,
-      Paint()..color = const Color(0xAA081420),
+      Paint()..color = const Color(0xA60C2036),
     );
 
     if (targetRect != null) {
       final padded = targetRect!.inflate(6);
-      final rrect = RRect.fromRectAndRadius(padded, const Radius.circular(18));
+      final rrect = RRect.fromRectAndRadius(padded, const Radius.circular(20));
       canvas.drawRRect(
         rrect,
         Paint()
-          ..color = AppColors.monzoTealLight.withOpacity(0.8)
+          ..color = AppColors.copilotBlueSky.withOpacity(0.85)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2,
       );

@@ -12,7 +12,8 @@ import 'data/remote/ai_service.dart';
 import 'data/repository/kasku_repository.dart';
 import 'providers/ai_insights_provider.dart';
 import 'providers/currency_provider.dart';
-import 'ui/components/telegram_bottom_bar.dart';
+import 'ui/components/add_transaction_sheet.dart';
+import 'ui/components/copilot_split_nav_bar.dart';
 import 'ui/components/top_notif.dart';
 import 'ui/screens/ai_chat_screen.dart';
 import 'ui/screens/ai_insights_screen.dart';
@@ -80,7 +81,9 @@ class _KasKuAppState extends State<KasKuApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       home: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 400),
+        duration: const Duration(milliseconds: 360),
+        switchInCurve: EmilCurves.easeOut,
+        switchOutCurve: EmilCurves.easeOut,
         child: _isSplashShowing
             ? KasKuSplashScreen(
                 key: const ValueKey('splash'),
@@ -117,12 +120,23 @@ class MainAppContainer extends StatefulWidget {
 }
 
 class _MainAppContainerState extends State<MainAppContainer> {
+  // 0: Home, 1: Riwayat, 2: Tren, 3: Setelan
   int _currentTabIndex = 0;
 
   void _openTransactionDetail(int transactionId) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => TransactionDetailScreen(transactionId: transactionId),
+      ),
+    );
+  }
+
+  void _openScanner() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ReceiptScannerScreen(
+          onNavigateBack: () => Navigator.of(context).pop(),
+        ),
       ),
     );
   }
@@ -134,26 +148,32 @@ class _MainAppContainerState extends State<MainAppContainer> {
           onNavigateBack: () => Navigator.of(context).pop(),
           onNavigateToSettings: () {
             Navigator.of(context).pop();
-            setState(() => _currentTabIndex = 4);
+            setState(() => _currentTabIndex = 3);
           },
         ),
       ),
     );
   }
 
+  void _openQuickAdd() {
+    showAddTransactionSheet(
+      context,
+      onOpenScanner: _openScanner,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
-    final showBottomBar = !isKeyboardOpen && _currentTabIndex != 2;
 
     Widget currentScreen;
     switch (_currentTabIndex) {
       case 0:
         currentScreen = DashboardScreen(
           onNavigateToTransactions: () => setState(() => _currentTabIndex = 1),
-          onNavigateToScanner: () => setState(() => _currentTabIndex = 2),
-          onNavigateToInsights: () => setState(() => _currentTabIndex = 3),
-          onNavigateToSettings: () => setState(() => _currentTabIndex = 4),
+          onNavigateToScanner: _openScanner,
+          onNavigateToInsights: () => setState(() => _currentTabIndex = 2),
+          onNavigateToSettings: () => setState(() => _currentTabIndex = 3),
           onNavigateToAiChat: _openAiChat,
           onTransactionClick: _openTransactionDetail,
         );
@@ -161,17 +181,15 @@ class _MainAppContainerState extends State<MainAppContainer> {
       case 1:
         currentScreen = TransactionsScreen(
           onTransactionClick: _openTransactionDetail,
+          onNavigateToScanner: _openScanner,
         );
         break;
       case 2:
-        currentScreen = ReceiptScannerScreen(
-          onNavigateBack: () => setState(() => _currentTabIndex = 0),
+        currentScreen = AiInsightsScreen(
+          onNavigateToAiChat: _openAiChat,
         );
         break;
       case 3:
-        currentScreen = const AiInsightsScreen();
-        break;
-      case 4:
         currentScreen = SettingsScreen(
           onNavigateToDashboard: () => setState(() => _currentTabIndex = 0),
         );
@@ -179,9 +197,9 @@ class _MainAppContainerState extends State<MainAppContainer> {
       default:
         currentScreen = DashboardScreen(
           onNavigateToTransactions: () => setState(() => _currentTabIndex = 1),
-          onNavigateToScanner: () => setState(() => _currentTabIndex = 2),
-          onNavigateToInsights: () => setState(() => _currentTabIndex = 3),
-          onNavigateToSettings: () => setState(() => _currentTabIndex = 4),
+          onNavigateToScanner: _openScanner,
+          onNavigateToInsights: () => setState(() => _currentTabIndex = 2),
+          onNavigateToSettings: () => setState(() => _currentTabIndex = 3),
           onNavigateToAiChat: _openAiChat,
           onTransactionClick: _openTransactionDetail,
         );
@@ -192,14 +210,16 @@ class _MainAppContainerState extends State<MainAppContainer> {
       body: Stack(
         children: [
           Positioned.fill(child: currentScreen),
-          if (showBottomBar)
+          if (!isKeyboardOpen)
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              child: TelegramLiquidGlassBottomBar(
+              child: CopilotSplitNavBar(
                 currentIndex: _currentTabIndex,
                 onTabSelected: (idx) => setState(() => _currentTabIndex = idx),
+                onPrimaryActionTap: _openQuickAdd,
+                onScanActionTap: _openScanner,
               ),
             ),
         ],

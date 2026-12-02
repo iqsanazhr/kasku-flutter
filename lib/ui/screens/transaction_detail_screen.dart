@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_config.dart';
 import '../../data/repository/kasku_repository.dart';
 import '../../domain/models/transaction_models.dart';
+import '../components/apple_components.dart';
 import '../components/top_notif.dart';
 
 class TransactionDetailScreen extends StatelessWidget {
@@ -21,30 +24,64 @@ class TransactionDetailScreen extends StatelessWidget {
     context.watch<CurrencyConfig>();
     final tx = repo.transactions.where((t) => t.id == transactionId).firstOrNull;
 
-    return Scaffold(
-      backgroundColor: AppColors.ceramicBackground,
-      appBar: AppBar(
-        title: const Text(
-          'Detail Transaksi',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: AppColors.monzoTextPrimary,
-            fontSize: 18,
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.monzoTextPrimary),
-          onPressed: () => Navigator.of(context).pop(),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.ceramicBackground,
+        body: Stack(
+          children: [
+            const CopilotAtmosphericBackdrop(height: 220),
+            SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Row(
+                      children: [
+                        PressableScale(
+                          onTap: () => Navigator.of(context).pop(),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.18),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.arrow_back_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Text(
+                          'Detail Transaksi',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                            fontSize: 18,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: tx == null
+                        ? const Center(
+                            child: Text(
+                              'Transaksi tidak ditemukan',
+                              style: TextStyle(color: AppColors.monzoTextSecondary),
+                            ),
+                          )
+                        : _DetailBody(tx: tx, repo: repo),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      body: tx == null
-          ? const Center(
-              child: Text(
-                'Transaksi tidak ditemukan',
-                style: TextStyle(color: AppColors.monzoTextSecondary),
-              ),
-            )
-          : _DetailBody(tx: tx, repo: repo),
     );
   }
 }
@@ -58,47 +95,35 @@ class _DetailBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isExpense = tx.type == TransactionType.expense;
-    final amountColor = isExpense ? AppColors.monzoCoral : AppColors.monzoIncomeGreen;
+    final amountColor = isExpense ? AppColors.monzoExpenseRed : AppColors.monzoIncomeGreen;
     final prefix = isExpense ? '- ' : '+ ';
-    final dateStr = DateFormat('EEEE, dd MMMM yyyy - HH:mm', 'id_ID')
+    final dateStr = DateFormat('EEEE, dd MMMM yyyy • HH:mm', 'id_ID')
         .format(DateTime.fromMillisecondsSinceEpoch(tx.date));
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
       child: Column(
         children: [
-          Container(
-            width: double.infinity,
+          AppleCard(
+            cornerRadius: 26,
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: AppColors.monzoSurface,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.monzoBorder),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
             child: Column(
               children: [
                 Text(
                   tx.title,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 19,
                     color: AppColors.monzoTextPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   '$prefix${formatRupiah(tx.amount)}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
+                  style: AppTheme.monoAmount(
                     fontSize: 30,
+                    fontWeight: FontWeight.w700,
                     color: amountColor,
                   ),
                 ),
@@ -114,7 +139,7 @@ class _DetailBody extends StatelessWidget {
                   child: Text(
                     isExpense ? 'Pengeluaran' : 'Pemasukan',
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
                       fontSize: 12,
                       color: amountColor,
                     ),
@@ -124,13 +149,8 @@ class _DetailBody extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: AppColors.monzoSurface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.monzoBorder),
-            ),
+          AppleCard(
+            cornerRadius: 24,
             child: Column(
               children: [
                 _DetailRow(
@@ -163,21 +183,15 @@ class _DetailBody extends StatelessWidget {
           ),
           if (tx.rawReceiptItems.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: AppColors.monzoSurface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.monzoBorder),
-              ),
+            AppleCard(
+              cornerRadius: 24,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
                     'Rincian Item Struk',
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
                       fontSize: 15,
                       color: AppColors.monzoTextPrimary,
                     ),
@@ -200,9 +214,9 @@ class _DetailBody extends StatelessWidget {
                           ),
                           Text(
                             formatRupiah(item.price),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
+                            style: AppTheme.monoAmount(
                               fontSize: 13,
+                              fontWeight: FontWeight.w600,
                               color: AppColors.monzoTextSecondary,
                             ),
                           ),
@@ -214,51 +228,86 @@ class _DetailBody extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 24),
+          const SizedBox(height: 22),
           SizedBox(
             width: double.infinity,
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: () async {
-                final confirmed = await showDialog<bool>(
+            child: CopilotSoftButton(
+              label: 'HAPUS TRANSAKSI',
+              icon: Icons.delete_outline_rounded,
+              customColor: AppColors.monzoExpenseRed,
+              onTap: () async {
+                final confirmed = await showModalBottomSheet<bool>(
                   context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text('Hapus Transaksi?'),
-                    content: Text(
-                      'Transaksi "${tx.title}" akan dihapus dan saldo dompet dikembalikan.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(false),
-                        child: const Text('Batal'),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(true),
-                        child: const Text(
-                          'Hapus',
-                          style: TextStyle(color: AppColors.monzoCoral, fontWeight: FontWeight.bold),
+                  backgroundColor: AppColors.monzoSurface,
+                  shape: const ContinuousRectangleBorder(
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(64)),
+                  ),
+                  builder: (ctx) => Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            color: AppColors.monzoBorder,
+                            borderRadius: BorderRadius.circular(100),
+                          ),
                         ),
-                      ),
-                    ],
+                        const Text(
+                          'Hapus Transaksi?',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.monzoTextPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Transaksi "${tx.title}" akan dihapus dan saldo dompet dikembalikan.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.monzoTextSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: CopilotSoftButton(
+                                label: 'BATAL',
+                                isPrimary: false,
+                                onTap: () => Navigator.of(ctx).pop(false),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: CopilotSoftButton(
+                                label: 'HAPUS',
+                                customColor: AppColors.monzoExpenseRed,
+                                onTap: () => Navigator.of(ctx).pop(true),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 );
                 if (confirmed == true) {
                   await repo.deleteTransaction(tx);
                   if (context.mounted) {
                     Navigator.of(context).pop();
-                    TopNotif.showSuccess('Transaksi Dihapus', '"${tx.title}" berhasil dihapus.');
+                    TopNotif.showSuccess(
+                      'Transaksi Dihapus',
+                      '"${tx.title}" berhasil dihapus.',
+                    );
                   }
                 }
               },
-              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.monzoCoral),
-              label: const Text(
-                'Hapus Transaksi',
-                style: TextStyle(color: AppColors.monzoCoral, fontWeight: FontWeight.bold),
-              ),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.monzoCoral),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
             ),
           ),
         ],
@@ -285,11 +334,11 @@ class _DetailRow extends StatelessWidget {
         Container(
           width: 38,
           height: 38,
-          decoration: BoxDecoration(
-            color: AppColors.monzoTealLight,
-            borderRadius: BorderRadius.circular(11),
+          decoration: ShapeDecoration(
+            color: AppColors.copilotBlueSoft,
+            shape: AppColors.squircle(12),
           ),
-          child: Icon(icon, color: AppColors.monzoTeal, size: 19),
+          child: Icon(icon, color: AppColors.copilotBlue, size: 18),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -300,7 +349,7 @@ class _DetailRow extends StatelessWidget {
                 label,
                 style: const TextStyle(
                   fontSize: 11.5,
-                  color: AppColors.monzoTextSecondary,
+                  color: AppColors.monzoTextTertiary,
                 ),
               ),
               Text(

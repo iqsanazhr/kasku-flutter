@@ -390,7 +390,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           const SizedBox(width: 8),
                           PressableScale(
-                            onTap: () => showAddTransactionSheet(context),
+                            onTap: widget.onNavigateToScanner,
                             child: Container(
                               width: 36,
                               height: 36,
@@ -399,9 +399,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
-                                Icons.add_rounded,
+                                Icons.document_scanner_rounded,
                                 color: AppColors.copilotBlueTop,
-                                size: 21,
+                                size: 19,
                               ),
                             ),
                           ),

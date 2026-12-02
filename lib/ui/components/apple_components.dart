@@ -87,6 +87,95 @@ class AppleCard extends StatelessWidget {
   }
 }
 
+/// Shared Copilot Money Atmospheric Blue Fade backdrop for consistent headers across all tabs.
+class CopilotAtmosphericBackdrop extends StatelessWidget {
+  final double height;
+  const CopilotAtmosphericBackdrop({super.key, this.height = 240});
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: height,
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: AppColors.copilotAtmosphericHeader,
+        ),
+      ),
+    );
+  }
+}
+
+/// Copilot Money Soft Pill Button (used in cards, sheets, and modals)
+class CopilotSoftButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final bool isPrimary;
+  final bool isSolid;
+  final Color? customColor;
+
+  const CopilotSoftButton({
+    super.key,
+    required this.label,
+    this.icon,
+    this.onTap,
+    this.isPrimary = true,
+    this.isSolid = false,
+    this.customColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = customColor ?? AppColors.copilotBlue;
+    final bgColor = isSolid
+        ? accent
+        : (isPrimary ? accent.withOpacity(0.11) : AppColors.monzoElevated);
+    final fgColor = isSolid
+        ? Colors.white
+        : (isPrimary ? accent : AppColors.monzoTextSecondary);
+
+    return PressableScale(
+      onTap: onTap,
+      child: Opacity(
+        opacity: onTap == null ? 0.5 : 1.0,
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(100),
+            border: (!isSolid && isPrimary)
+                ? Border.all(color: accent.withOpacity(0.24), width: 0.8)
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, color: fgColor, size: 17),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: fgColor,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
+                  letterSpacing: 0.3,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Copilot Money Section Header (e.g. "AKTIVITAS TERBARU" + "Lihat semua >")
 class CopilotSectionHeader extends StatelessWidget {
   final String title;

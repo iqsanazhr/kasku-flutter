@@ -21,21 +21,31 @@ enum EntryMode {
 Future<void> showAddTransactionSheet(
   BuildContext context, {
   TransactionType initialType = TransactionType.expense,
+  VoidCallback? onOpenScanner,
 }) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.pureWhiteSurface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    shape: const ContinuousRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(68)),
     ),
-    builder: (_) => AddTransactionSheet(initialType: initialType),
+    builder: (_) => AddTransactionSheet(
+      initialType: initialType,
+      onOpenScanner: onOpenScanner,
+    ),
   );
 }
 
 class AddTransactionSheet extends StatefulWidget {
   final TransactionType initialType;
-  const AddTransactionSheet({super.key, this.initialType = TransactionType.expense});
+  final VoidCallback? onOpenScanner;
+
+  const AddTransactionSheet({
+    super.key,
+    this.initialType = TransactionType.expense,
+    this.onOpenScanner,
+  });
 
   @override
   State<AddTransactionSheet> createState() => _AddTransactionSheetState();
@@ -66,7 +76,8 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     super.dispose();
   }
 
-  Future<void> _parseWithAi(KasKuRepository repo, AiService aiService, AiPreferences aiPrefs) async {
+  Future<void> _parseWithAi(
+      KasKuRepository repo, AiService aiService, AiPreferences aiPrefs) async {
     final text = _nlController.text.trim();
     if (text.isEmpty || _isAiParsing) return;
 
@@ -83,14 +94,21 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         lmStudioModel: aiPrefs.lmStudioModel,
       );
 
-      final isIncomeCat = ['Gaji & Pendapatan', 'Investasi & Dividen', 'Freelance & Usaha']
-          .any((c) => result.suggestedCategory.toLowerCase().contains(c.toLowerCase()));
+      final isIncomeCat = [
+        'Gaji & Pendapatan',
+        'Investasi & Dividen',
+        'Freelance & Usaha'
+      ].any((c) =>
+          result.suggestedCategory.toLowerCase().contains(c.toLowerCase()));
 
-      final nextType = isIncomeCat ? TransactionType.income : TransactionType.expense;
+      final nextType =
+          isIncomeCat ? TransactionType.income : TransactionType.expense;
       final cats = repo.categories.where((c) => c.type == nextType).toList();
-      final matchedCat = cats.where(
-            (c) => c.name.toLowerCase().contains(result.suggestedCategory.toLowerCase()),
-          ).firstOrNull ??
+      final matchedCat = cats
+              .where((c) => c.name
+                  .toLowerCase()
+                  .contains(result.suggestedCategory.toLowerCase()))
+              .firstOrNull ??
           cats.firstOrNull;
 
       setState(() {
@@ -106,7 +124,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
       TopNotif.showSuccess(
         'Berhasil Diekstrak AI',
-        'Periksa detail transaksi lalu tekan Simpan.',
+        'Periksa detail transaksi lalu tekan SIMPAN.',
       );
     } catch (e) {
       TopNotif.showError(
@@ -120,18 +138,24 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
   Future<void> _saveTransaction(KasKuRepository repo) async {
     final title = _titleController.text.trim();
-    final rawAmount = double.tryParse(_amountController.text.replaceAll(',', '.').trim()) ?? 0.0;
+    final rawAmount =
+        double.tryParse(_amountController.text.replaceAll(',', '.').trim()) ??
+            0.0;
 
     if (title.isEmpty || rawAmount <= 0) {
-      TopNotif.showWarning('Data Belum Lengkap', 'Isi keterangan dan nominal lebih dari 0.');
+      TopNotif.showWarning(
+          'Data Belum Lengkap', 'Isi keterangan dan nominal lebih dari 0.');
       return;
     }
 
-    final filteredCats = repo.categories.where((c) => c.type == _inputType).toList();
-    final cat = filteredCats.where((c) => c.id == _selectedCategoryId).firstOrNull ??
-        filteredCats.firstOrNull;
-    final acc = repo.accounts.where((a) => a.id == _selectedAccountId).firstOrNull ??
-        repo.accounts.firstOrNull;
+    final filteredCats =
+        repo.categories.where((c) => c.type == _inputType).toList();
+    final cat =
+        filteredCats.where((c) => c.id == _selectedCategoryId).firstOrNull ??
+            filteredCats.firstOrNull;
+    final acc =
+        repo.accounts.where((a) => a.id == _selectedAccountId).firstOrNull ??
+            repo.accounts.firstOrNull;
 
     if (cat == null || acc == null) {
       TopNotif.showError(
@@ -171,14 +195,16 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     final aiService = context.read<AiService>();
     final aiPrefs = context.read<AiPreferences>();
 
-    final filteredCategories = repo.categories.where((c) => c.type == _inputType).toList();
+    final filteredCategories =
+        repo.categories.where((c) => c.type == _inputType).toList();
     if (_selectedCategoryId == null ||
         !filteredCategories.any((c) => c.id == _selectedCategoryId)) {
       _selectedCategoryId = filteredCategories.firstOrNull?.id;
     }
 
     final accounts = repo.accounts;
-    if (_selectedAccountId == null || !accounts.any((a) => a.id == _selectedAccountId)) {
+    if (_selectedAccountId == null ||
+        !accounts.any((a) => a.id == _selectedAccountId)) {
       _selectedAccountId = accounts.firstOrNull?.id;
     }
 
@@ -196,9 +222,9 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
           children: [
             Center(
               child: Container(
-                width: 40,
+                width: 38,
                 height: 4,
-                margin: const EdgeInsets.only(bottom: 12),
+                margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
                   color: AppColors.monzoBorder,
                   borderRadius: BorderRadius.circular(100),
@@ -212,17 +238,63 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   'Catat Transaksi',
                   style: TextStyle(
                     fontSize: 19,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.monzoTextPrimary,
                   ),
                 ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: AppColors.monzoTextSecondary),
+                Row(
+                  children: [
+                    if (widget.onOpenScanner != null)
+                      PressableScale(
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          widget.onOpenScanner!.call();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 11, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColors.copilotBlueSoft,
+                            borderRadius: BorderRadius.circular(100),
+                            border: Border.all(
+                                color: AppColors.copilotBlueBorder, width: 0.8),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(Icons.document_scanner_rounded,
+                                  size: 14, color: AppColors.copilotBlue),
+                              SizedBox(width: 5),
+                              Text(
+                                'Scan Struk',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.copilotBlue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 6),
+                    PressableScale(
+                      onTap: () => Navigator.of(context).pop(),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: const BoxDecoration(
+                          color: AppColors.monzoElevated,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.close_rounded,
+                            size: 18, color: AppColors.monzoTextSecondary),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             AppleSegmentedControl<EntryMode>(
               items: EntryMode.values,
               selectedItem: _entryMode,
@@ -232,69 +304,57 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
             const SizedBox(height: 16),
             if (_entryMode == EntryMode.aiQuick) ...[
               Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.monzoTealLight.withOpacity(0.6),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.monzoTealBorder),
+                padding: const EdgeInsets.all(16),
+                decoration: ShapeDecoration(
+                  color: AppColors.copilotBlueSoft.withOpacity(0.65),
+                  shape: AppColors.squircle(
+                    20,
+                    side: const BorderSide(
+                        color: AppColors.copilotBlueBorder, width: 0.8),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.auto_awesome_rounded, color: AppColors.monzoTeal, size: 17),
+                        Icon(Icons.auto_awesome_rounded,
+                            color: AppColors.copilotBlue, size: 17),
                         SizedBox(width: 6),
                         Text(
-                          'Ketik transaksi dalam bahasa sehari-hari',
+                          'Ketik dalam bahasa sehari-hari',
                           style: TextStyle(
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                             fontSize: 13,
-                            color: AppColors.monzoTealDark,
+                            color: AppColors.copilotBlueTop,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: _nlController,
                       maxLines: 3,
-                      decoration: InputDecoration(
-                        hintText: 'Contoh: "Beli kopi kenangan 28rb" atau "Gaji bulan ini 5 juta"',
-                        hintStyle: const TextStyle(fontSize: 13, color: AppColors.monzoTextSecondary),
-                        filled: true,
+                      decoration: const InputDecoration(
+                        hintText:
+                            'Contoh: "Beli kopi kenangan 28rb" atau "Gaji bulan ini 5 juta"',
+                        hintStyle: TextStyle(
+                            fontSize: 13, color: AppColors.monzoTextTertiary),
                         fillColor: AppColors.monzoSurface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppColors.monzoBorder),
-                        ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     SizedBox(
                       width: double.infinity,
-                      height: 46,
-                      child: ElevatedButton.icon(
-                        onPressed: _isAiParsing ? null : () => _parseWithAi(repo, aiService, aiPrefs),
-                        icon: _isAiParsing
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                              )
-                            : const Icon(Icons.auto_awesome_rounded, size: 18),
-                        label: Text(
-                          _isAiParsing ? 'Menganalisis...' : 'Ekstrak dengan KasKu AI',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.monzoTeal,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
+                      child: CopilotSoftButton(
+                        label: _isAiParsing
+                            ? 'MENGANALISIS...'
+                            : 'EKSTRAK DENGAN KASKU AI',
+                        icon: Icons.auto_awesome_rounded,
+                        isSolid: true,
+                        onTap: _isAiParsing
+                            ? null
+                            : () => _parseWithAi(repo, aiService, aiPrefs),
                       ),
                     ),
                   ],
@@ -310,7 +370,8 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                       selected: _inputType == TransactionType.expense,
                       activeColor: AppColors.monzoExpenseRed,
                       activeBg: AppColors.monzoCoralPillLight,
-                      onTap: () => setState(() => _inputType = TransactionType.expense),
+                      onTap: () =>
+                          setState(() => _inputType = TransactionType.expense),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -321,7 +382,8 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                       selected: _inputType == TransactionType.income,
                       activeColor: AppColors.monzoIncomeGreen,
                       activeBg: AppColors.monzoIncomeContainer,
-                      onTap: () => setState(() => _inputType = TransactionType.income),
+                      onTap: () =>
+                          setState(() => _inputType = TransactionType.income),
                     ),
                   ),
                 ],
@@ -330,44 +392,27 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
               TextField(
                 controller: _titleController,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Keterangan / Merchant',
                   hintText: 'cth: Makan Siang / Gaji',
-                  filled: true,
-                  fillColor: AppColors.monzoBackground,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: AppColors.monzoBorder),
-                  ),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _amountController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
-                  labelText: 'Nominal (${CurrencyConfig.instance.currentCurrency})',
+                  labelText:
+                      'Nominal (${CurrencyConfig.instance.currentCurrency})',
                   prefixText: CurrencyConfig.instance.getSymbol(),
-                  filled: true,
-                  fillColor: AppColors.monzoBackground,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: AppColors.monzoBorder),
-                  ),
                 ),
               ),
-              const SizedBox(height: 14),
-              const Text(
-                'Kategori',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.monzoTextPrimary,
-                ),
-              ),
+              const SizedBox(height: 16),
+              const CopilotSectionHeader(title: 'Kategori'),
               const SizedBox(height: 8),
               SizedBox(
-                height: 40,
+                height: 38,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: filteredCategories.length,
@@ -376,29 +421,39 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                     final cat = filteredCategories[idx];
                     final isSelected = cat.id == _selectedCategoryId;
                     final catColor = Color(cat.colorHex);
-                    return GestureDetector(
+                    return PressableScale(
                       onTap: () => setState(() => _selectedCategoryId = cat.id),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        curve: EmilCurves.easeOut,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: isSelected ? catColor.withOpacity(0.16) : AppColors.monzoElevated,
+                          color: isSelected
+                              ? catColor.withOpacity(0.14)
+                              : AppColors.monzoElevated,
                           borderRadius: BorderRadius.circular(100),
                           border: Border.all(
                             color: isSelected ? catColor : Colors.transparent,
-                            width: 1.2,
+                            width: 1,
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(mapIconName(cat.iconName), size: 15, color: catColor),
+                            Icon(mapIconName(cat.iconName),
+                                size: 14, color: catColor),
                             const SizedBox(width: 6),
                             Text(
                               cat.name,
                               style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                color: isSelected ? AppColors.monzoTextPrimary : AppColors.monzoTextSecondary,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: isSelected
+                                    ? AppColors.monzoTextPrimary
+                                    : AppColors.monzoTextSecondary,
                               ),
                             ),
                           ],
@@ -408,15 +463,8 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   },
                 ),
               ),
-              const SizedBox(height: 14),
-              const Text(
-                'Dompet / Rekening',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.monzoTextPrimary,
-                ),
-              ),
+              const SizedBox(height: 16),
+              const CopilotSectionHeader(title: 'Dompet / Rekening'),
               const SizedBox(height: 8),
               if (accounts.isEmpty)
                 const Text(
@@ -425,7 +473,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                 )
               else
                 SizedBox(
-                  height: 40,
+                  height: 38,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: accounts.length,
@@ -433,16 +481,22 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                     itemBuilder: (_, idx) {
                       final acc = accounts[idx];
                       final isSelected = acc.id == _selectedAccountId;
-                      return GestureDetector(
+                      return PressableScale(
                         onTap: () => setState(() => _selectedAccountId = acc.id),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          curve: EmilCurves.easeOut,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: isSelected ? AppColors.monzoTealLight : AppColors.monzoElevated,
+                            color: isSelected
+                                ? AppColors.copilotBlueSoft
+                                : AppColors.monzoElevated,
                             borderRadius: BorderRadius.circular(100),
                             border: Border.all(
-                              color: isSelected ? AppColors.monzoTeal : Colors.transparent,
-                              width: 1.2,
+                              color: isSelected
+                                  ? AppColors.copilotBlueBorder
+                                  : Colors.transparent,
                             ),
                           ),
                           child: Row(
@@ -450,16 +504,22 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                             children: [
                               Icon(
                                 mapIconName(acc.iconName),
-                                size: 15,
-                                color: isSelected ? AppColors.monzoTeal : AppColors.monzoTextSecondary,
+                                size: 14,
+                                color: isSelected
+                                    ? AppColors.copilotBlue
+                                    : AppColors.monzoTextSecondary,
                               ),
                               const SizedBox(width: 6),
                               Text(
                                 acc.name,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                  color: isSelected ? AppColors.monzoTealDark : AppColors.monzoTextSecondary,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? AppColors.copilotBlue
+                                      : AppColors.monzoTextSecondary,
                                 ),
                               ),
                             ],
@@ -470,27 +530,28 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   ),
                 ),
               const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: () => _saveTransaction(repo),
-                  icon: const Icon(Icons.check_circle_rounded, size: 19),
-                  label: const Text(
-                    'Simpan Transaksi',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _inputType == TransactionType.expense
-                        ? AppColors.monzoCoral
-                        : AppColors.monzoIncomeGreen,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+              Row(
+                children: [
+                  Expanded(
+                    child: CopilotSoftButton(
+                      label: 'BATAL',
+                      isPrimary: false,
+                      onTap: () => Navigator.of(context).pop(),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: CopilotSoftButton(
+                      label: 'SIMPAN',
+                      icon: Icons.check_rounded,
+                      isSolid: true,
+                      customColor: _inputType == TransactionType.expense
+                          ? AppColors.copilotBlue
+                          : AppColors.monzoIncomeGreen,
+                      onTap: () => _saveTransaction(repo),
+                    ),
+                  ),
+                ],
               ),
             ],
           ],
@@ -519,28 +580,32 @@ class _TypePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressableScale(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: EmilCurves.easeOut,
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
           color: selected ? activeBg : AppColors.monzoElevated,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? activeColor : Colors.transparent,
-            width: 1.3,
+            color: selected ? activeColor.withOpacity(0.55) : Colors.transparent,
+            width: 1,
           ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 17, color: selected ? activeColor : AppColors.monzoTextSecondary),
+            Icon(icon,
+                size: 16,
+                color: selected ? activeColor : AppColors.monzoTextSecondary),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 color: selected ? activeColor : AppColors.monzoTextSecondary,
               ),
             ),

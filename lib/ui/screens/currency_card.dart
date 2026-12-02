@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_config.dart';
 import '../../providers/currency_provider.dart';
+import '../components/apple_components.dart';
 
 class CurrencyExchangeCard extends StatelessWidget {
   const CurrencyExchangeCard({super.key});
@@ -11,20 +13,8 @@ class CurrencyExchangeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<CurrencyProvider>();
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.monzoSurface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.monzoBorder),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return AppleCard(
+      cornerRadius: 24,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -34,16 +24,16 @@ class CurrencyExchangeCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: AppColors.monzoTeal.withOpacity(0.12),
-                      shape: BoxShape.circle,
+                    width: 40,
+                    height: 40,
+                    decoration: ShapeDecoration(
+                      color: AppColors.copilotBlueSoft,
+                      shape: AppColors.squircle(12),
                     ),
                     child: const Icon(
                       Icons.currency_exchange_rounded,
-                      color: AppColors.monzoTeal,
-                      size: 22,
+                      color: AppColors.copilotBlue,
+                      size: 20,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -51,17 +41,17 @@ class CurrencyExchangeCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Kurs Mata Uang (Live)',
+                        'Kurs Mata Uang Live',
                         style: TextStyle(
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.monzoTextPrimary,
                           fontSize: 15,
                         ),
                       ),
                       Text(
-                        'REST API: open.er-api.com (USD Base)',
+                        'open.er-api.com • Basis USD',
                         style: TextStyle(
-                          color: AppColors.monzoTextSecondary,
+                          color: AppColors.monzoTextTertiary,
                           fontSize: 11.5,
                         ),
                       ),
@@ -69,9 +59,21 @@ class CurrencyExchangeCard extends StatelessWidget {
                   ),
                 ],
               ),
-              IconButton(
-                onPressed: () => provider.fetchRates('USD'),
-                icon: const Icon(Icons.refresh_rounded, color: AppColors.monzoTeal, size: 20),
+              PressableScale(
+                onTap: () => provider.fetchRates('USD'),
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: const BoxDecoration(
+                    color: AppColors.monzoElevated,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.refresh_rounded,
+                    color: AppColors.copilotBlue,
+                    size: 18,
+                  ),
+                ),
               ),
             ],
           ),
@@ -83,11 +85,11 @@ class CurrencyExchangeCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   SizedBox(
-                    width: 20,
-                    height: 20,
+                    width: 18,
+                    height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: AppColors.monzoTeal,
+                      color: AppColors.copilotBlue,
                     ),
                   ),
                   SizedBox(width: 10),
@@ -103,16 +105,18 @@ class CurrencyExchangeCard extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.monzoCoralPillLight,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.warning_rounded, color: AppColors.monzoCoral, size: 18),
+                  const Icon(Icons.warning_rounded,
+                      color: AppColors.monzoExpenseRed, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       provider.errorMessage ?? 'Gagal memuat kurs',
-                      style: const TextStyle(color: AppColors.monzoCoral, fontSize: 12),
+                      style: const TextStyle(
+                          color: AppColors.monzoExpenseRed, fontSize: 12),
                     ),
                   ),
                 ],
@@ -121,7 +125,8 @@ class CurrencyExchangeCard extends StatelessWidget {
           else ...[
             Builder(
               builder: (_) {
-                final rates = provider.response?.rates ?? CurrencyConfig.instance.exchangeRatesFromUsd;
+                final rates = provider.response?.rates ??
+                    CurrencyConfig.instance.exchangeRatesFromUsd;
                 final idr = rates['IDR'] ?? 16250.0;
                 final sgd = rates['SGD'] ?? 1.34;
                 final eur = rates['EUR'] ?? 0.92;
@@ -131,7 +136,11 @@ class CurrencyExchangeCard extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    _RateChip(label: '1 USD → IDR', value: 'Rp ${formatRupiah(idr, withPrefix: false, currencyCode: 'IDR', alreadyConverted: true)}'),
+                    _RateChip(
+                      label: '1 USD → IDR',
+                      value:
+                          'Rp ${formatRupiah(idr, withPrefix: false, currencyCode: 'IDR', alreadyConverted: true)}',
+                    ),
                     _RateChip(label: '1 USD → SGD', value: 'S\$ ${sgd.toStringAsFixed(2)}'),
                     _RateChip(label: '1 USD → EUR', value: '€ ${eur.toStringAsFixed(2)}'),
                     _RateChip(label: '1 USD → MYR', value: 'RM ${myr.toStringAsFixed(2)}'),
@@ -156,11 +165,10 @@ class _RateChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.monzoBackground,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.monzoBorder),
+        color: AppColors.monzoElevated,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,17 +177,17 @@ class _RateChip extends StatelessWidget {
             label,
             style: const TextStyle(
               fontSize: 10.5,
-              color: AppColors.monzoTextSecondary,
+              color: AppColors.monzoTextTertiary,
               fontWeight: FontWeight.w500,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             value,
-            style: const TextStyle(
+            style: AppTheme.monoAmount(
               fontSize: 12.5,
+              fontWeight: FontWeight.w600,
               color: AppColors.monzoTextPrimary,
-              fontWeight: FontWeight.bold,
             ),
           ),
         ],

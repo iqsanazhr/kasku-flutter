@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_config.dart';
 import '../../core/utils/icon_mapper.dart';
 import '../../data/repository/kasku_repository.dart';
 import '../../domain/models/transaction_models.dart';
+import 'apple_components.dart';
 import 'top_notif.dart';
 
 enum WalletTypeOption {
@@ -30,8 +32,8 @@ Future<void> showWalletManagerSheet(BuildContext context) {
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.pureWhiteSurface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    shape: const ContinuousRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(68)),
     ),
     builder: (_) => const WalletManagerSheet(),
   );
@@ -126,10 +128,10 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 28,
+        left: 22,
+        right: 22,
+        top: 14,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 26,
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -138,7 +140,7 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
           children: [
             Center(
               child: Container(
-                width: 40,
+                width: 38,
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
@@ -157,7 +159,7 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                       'Kelola Dompet & Akun',
                       style: TextStyle(
                         fontSize: 19,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
                       ),
                     ),
@@ -165,14 +167,23 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                       '${accounts.length} dompet terdaftar',
                       style: const TextStyle(
                         fontSize: 12.5,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textTertiary,
                       ),
                     ),
                   ],
                 ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded, color: AppColors.textSecondary),
+                PressableScale(
+                  onTap: () => Navigator.of(context).pop(),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: const BoxDecoration(
+                      color: AppColors.monzoElevated,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.close_rounded,
+                        size: 18, color: AppColors.textSecondary),
+                  ),
                 ),
               ],
             ),
@@ -182,9 +193,9 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
+                  decoration: ShapeDecoration(
                     color: AppColors.elevatedSurface,
-                    borderRadius: BorderRadius.circular(16),
+                    shape: AppColors.squircle(18),
                   ),
                   child: const Text(
                     'Belum ada dompet. Tambahkan dompet pertamamu sekarang.',
@@ -194,7 +205,7 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                 )
               else
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280),
+                  constraints: const BoxConstraints(maxHeight: 290),
                   child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: accounts.length,
@@ -202,25 +213,29 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                     itemBuilder: (context, index) {
                       final acc = accounts[index];
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        decoration: BoxDecoration(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
+                        decoration: ShapeDecoration(
                           color: AppColors.monzoBackground,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.subtleBorder),
+                          shape: AppColors.squircle(
+                            18,
+                            side: const BorderSide(
+                                color: AppColors.subtleBorder, width: 0.7),
+                          ),
                         ),
                         child: Row(
                           children: [
                             Container(
                               width: 40,
                               height: 40,
-                              decoration: BoxDecoration(
-                                color: AppColors.monzoTealLight,
-                                borderRadius: BorderRadius.circular(12),
+                              decoration: ShapeDecoration(
+                                color: AppColors.copilotBlueSoft,
+                                shape: AppColors.squircle(12),
                               ),
                               child: Icon(
                                 mapIconName(acc.iconName),
-                                color: AppColors.brandPrimary,
-                                size: 20,
+                                color: AppColors.copilotBlue,
+                                size: 19,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -231,32 +246,41 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                                   Text(
                                     acc.name,
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
+                                      fontWeight: FontWeight.w600,
                                       fontSize: 14,
                                       color: AppColors.textPrimary,
                                     ),
                                   ),
                                   Text(
                                     formatRupiah(acc.balance),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
+                                    style: AppTheme.monoAmount(
                                       fontSize: 12.5,
-                                      color: AppColors.brandPrimary,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.copilotBlue,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            IconButton(
-                              onPressed: () => _startEdit(acc),
-                              icon: const Icon(Icons.edit_outlined, size: 19, color: AppColors.textSecondary),
+                            PressableScale(
+                              onTap: () => _startEdit(acc),
+                              child: const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: Icon(Icons.edit_outlined,
+                                    size: 18, color: AppColors.textSecondary),
+                              ),
                             ),
-                            IconButton(
-                              onPressed: () async {
+                            PressableScale(
+                              onTap: () async {
                                 await repo.deleteAccount(acc);
-                                TopNotif.showInfo('Dompet Dihapus', 'Akun "${acc.name}" dihapus.');
+                                TopNotif.showInfo(
+                                    'Dompet Dihapus', 'Akun "${acc.name}" dihapus.');
                               },
-                              icon: const Icon(Icons.delete_outline_rounded, size: 19, color: AppColors.expenseRed),
+                              child: const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: Icon(Icons.delete_outline_rounded,
+                                    size: 18, color: AppColors.expenseRed),
+                              ),
                             ),
                           ],
                         ),
@@ -264,28 +288,17 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                     },
                   ),
                 ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: () {
+                child: CopilotSoftButton(
+                  label: 'TAMBAH DOMPET BARU',
+                  icon: Icons.add_rounded,
+                  isSolid: true,
+                  onTap: () {
                     _resetForm();
                     setState(() => _isAddingNew = true);
                   },
-                  icon: const Icon(Icons.add_rounded, size: 20),
-                  label: const Text(
-                    'Tambah Dompet Baru',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.brandPrimary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
                 ),
               ),
             ] else ...[
@@ -293,7 +306,7 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                 _editingAccount != null ? 'Edit Dompet' : 'Dompet Baru',
                 style: const TextStyle(
                   fontSize: 15.5,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
                 ),
               ),
@@ -304,29 +317,30 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                   return Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: GestureDetector(
+                      child: PressableScale(
                         onTap: () => setState(() => _selectedType = opt),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          curve: EmilCurves.easeOut,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
                           decoration: BoxDecoration(
                             color: selected
-                                ? AppColors.monzoTealLight
+                                ? AppColors.copilotBlueSoft
                                 : AppColors.elevatedSurface,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: selected
-                                  ? AppColors.brandPrimary
+                                  ? AppColors.copilotBlueBorder
                                   : Colors.transparent,
-                              width: 1.2,
                             ),
                           ),
                           child: Column(
                             children: [
                               Icon(
                                 opt.icon,
-                                size: 20,
+                                size: 19,
                                 color: selected
-                                    ? AppColors.brandPrimary
+                                    ? AppColors.copilotBlue
                                     : AppColors.textSecondary,
                               ),
                               const SizedBox(height: 4),
@@ -334,9 +348,11 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                                 opt.label,
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                                  fontWeight: selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
                                   color: selected
-                                      ? AppColors.brandPrimary
+                                      ? AppColors.copilotBlue
                                       : AppColors.textSecondary,
                                 ),
                               ),
@@ -351,62 +367,38 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
               const SizedBox(height: 14),
               TextField(
                 controller: _nameController,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Nama Dompet / Rekening',
                   hintText: 'cth: BCA / GoPay / Tunai',
-                  filled: true,
-                  fillColor: AppColors.monzoBackground,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: AppColors.subtleBorder),
-                  ),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _balanceController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
                   labelText: 'Saldo (${CurrencyConfig.instance.currentCurrency})',
                   prefixText: CurrencyConfig.instance.getSymbol(),
-                  filled: true,
-                  fillColor: AppColors.monzoBackground,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: AppColors.subtleBorder),
-                  ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: _resetForm,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        side: const BorderSide(color: AppColors.subtleBorder),
-                      ),
-                      child: const Text('Batal', style: TextStyle(color: AppColors.textPrimary)),
+                    child: CopilotSoftButton(
+                      label: 'BATAL',
+                      isPrimary: false,
+                      onTap: _resetForm,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: ElevatedButton(
-                      onPressed: () => _saveAccount(repo),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
-                        backgroundColor: AppColors.brandPrimary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: CopilotSoftButton(
+                      label: 'SIMPAN',
+                      icon: Icons.check_rounded,
+                      isSolid: true,
+                      onTap: () => _saveAccount(repo),
                     ),
                   ),
                 ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_config.dart';
@@ -133,7 +134,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         id: 'settings_currency',
         title: 'Mata Uang & Kurs Global',
         description:
-            'Pilih mata uang utama (USD, EUR, SGD, JPY, GBP, IDR) dengan konversi dinamis otomatis ke seluruh tampilan aplikasi.',
+            'Pilih mata uang utama dengan konversi dinamis otomatis ke seluruh tampilan aplikasi.',
         category: 'Mata Uang',
         icon: Icons.currency_exchange_rounded,
         targetKey: _currencyKey,
@@ -158,451 +159,481 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     ];
 
-    return Stack(
-      children: [
-        SafeArea(
-          bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(18, 14, 18, 10),
-                child: Text(
-                  'Pengaturan',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.monzoTextPrimary,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Stack(
+        children: [
+          const CopilotAtmosphericBackdrop(height: 220),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(18, 12, 18, 12),
+                  child: Text(
+                    'Pengaturan',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                      letterSpacing: -0.3,
+                    ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 115),
-                  children: [
-                    // 1. PROFIL PENGGUNA
-                    AppleCard(
-                      key: _profileKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 46,
-                                height: 46,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.monzoAvatarBg,
-                                  shape: BoxShape.circle,
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  userInitial,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 18,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              const Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Profil Pengguna',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15.5,
-                                        color: AppColors.monzoTextPrimary,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Nama panggilan untuk sapaan personal',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.monzoTextSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _nameController,
-                                  decoration: InputDecoration(
-                                    labelText: 'Nama Panggilan',
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              ElevatedButton(
-                                onPressed: () async {
-                                  await userPrefs.saveUserName(_nameController.text);
-                                  TopNotif.showSuccess(
-                                      'Profil Disimpan', 'Nama panggilan diperbarui.');
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.monzoTeal,
-                                  foregroundColor: Colors.white,
-                                  minimumSize: const Size(78, 52),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                child: const Text('Simpan'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 2. MATA UANG & KURS
-                    AppleCard(
-                      key: _currencyKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Mata Uang Utama',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15.5,
-                              color: AppColors.monzoTextPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Konversi otomatis seluruh saldo & transaksi',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.monzoTextSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: CurrencyConfig.supportedCurrencies.map((c) {
-                              final sel = userPrefs.selectedCurrency == c.code;
-                              return ChoiceChip(
-                                label: Text('${c.code} (${c.symbol})'),
-                                selected: sel,
-                                selectedColor: AppColors.monzoTealLight,
-                                onSelected: (_) async {
-                                  await userPrefs.saveSelectedCurrency(c.code);
-                                  TopNotif.showInfo(
-                                    'Mata Uang Diubah',
-                                    'Tampilan sekarang menggunakan ${c.name} (${c.code}).',
-                                  );
-                                },
-                              );
-                            }).toList(),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // LIVE CURRENCY CARD
-                    const CurrencyExchangeCard(),
-                    const SizedBox(height: 16),
-
-                    // 3. MANAJEMEN DOMPET
-                    AppleCard(
-                      key: _walletsKey,
-                      onTap: () => showWalletManagerSheet(context),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: AppColors.monzoCoralPillLight,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.account_balance_wallet_rounded,
-                              color: AppColors.monzoCoral,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 118),
+                    children: [
+                      // 1. PROFIL PENGGUNA
+                      AppleCard(
+                        key: _profileKey,
+                        cornerRadius: 24,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                               children: [
-                                const Text(
-                                  'Kelola Dompet & Rekening',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                    color: AppColors.monzoTextPrimary,
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.monzoAvatarBg,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    userInitial,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 17,
+                                    ),
                                   ),
                                 ),
-                                Text(
-                                  '${repo.accounts.length} dompet aktif terdaftar',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.monzoTextSecondary,
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Profil Pengguna',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 15,
+                                          color: AppColors.monzoTextPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Nama panggilan untuk sapaan personal',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.monzoTextTertiary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: AppColors.monzoTextSecondary,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 4. KONFIGURASI AI ENGINE
-                    AppleCard(
-                      key: _aiConfigKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Row(
-                            children: [
-                              Icon(Icons.auto_awesome_rounded,
-                                  color: AppColors.monzoTeal, size: 20),
-                              SizedBox(width: 8),
-                              Text(
-                                'Mesin Kecerdasan Buatan (AI)',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15.5,
-                                  color: AppColors.monzoTextPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          AppleSegmentedControl<AiProvider>(
-                            items: AiProvider.values,
-                            selectedItem: aiPrefs.aiProvider,
-                            onItemSelected: (p) => aiPrefs.saveAiProvider(p),
-                            labelProvider: (p) =>
-                                p == AiProvider.gemini ? 'Google Gemini' : 'LM Studio',
-                          ),
-                          const SizedBox(height: 14),
-                          if (aiPrefs.aiProvider == AiProvider.gemini) ...[
-                            TextField(
-                              controller: _geminiKeyController,
-                              obscureText: !_isApiKeyVisible,
-                              decoration: InputDecoration(
-                                labelText: 'Gemini API Key',
-                                suffixIcon: IconButton(
-                                  icon: Icon(_isApiKeyVisible
-                                      ? Icons.visibility_off_rounded
-                                      : Icons.visibility_rounded),
-                                  onPressed: () => setState(
-                                      () => _isApiKeyVisible = !_isApiKeyVisible),
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 14),
                             Row(
                               children: [
                                 Expanded(
                                   child: TextField(
-                                    controller: _geminiModelController,
-                                    decoration: InputDecoration(
-                                      labelText: 'Model Gemini',
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
+                                    controller: _nameController,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Nama Panggilan',
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                IconButton(
-                                  onPressed: _isFetchingModels
-                                      ? null
-                                      : () => _fetchModels(aiService),
-                                  tooltip: 'Ambil Daftar Model',
-                                  icon: _isFetchingModels
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                              strokeWidth: 2),
-                                        )
-                                      : const Icon(Icons.refresh_rounded,
-                                          color: AppColors.monzoTeal),
+                                const SizedBox(width: 10),
+                                CopilotSoftButton(
+                                  label: 'SIMPAN',
+                                  onTap: () async {
+                                    await userPrefs.saveUserName(_nameController.text);
+                                    TopNotif.showSuccess(
+                                      'Profil Disimpan',
+                                      'Nama panggilan diperbarui.',
+                                    );
+                                  },
                                 ),
                               ],
                             ),
-                            if (_availableModels.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              SizedBox(
-                                height: 36,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: _availableModels.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(width: 6),
-                                  itemBuilder: (_, idx) {
-                                    final m = _availableModels[idx];
-                                    return ActionChip(
-                                      label: Text(m.id,
-                                          style: const TextStyle(fontSize: 11)),
-                                      onPressed: () => setState(
-                                          () => _geminiModelController.text = m.id),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                          ] else ...[
-                            TextField(
-                              controller: _lmUrlController,
-                              decoration: InputDecoration(
-                                labelText: 'LM Studio Base URL',
-                                hintText: 'http://10.0.2.2:1234/v1',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: _lmModelController,
-                              decoration: InputDecoration(
-                                labelText: 'Model Identifier',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                            ),
                           ],
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: _isTestingConnection
-                                      ? null
-                                      : () => _testConnection(aiService, aiPrefs),
-                                  icon: _isTestingConnection
-                                      ? const SizedBox(
-                                          width: 15,
-                                          height: 15,
-                                          child: CircularProgressIndicator(
-                                              strokeWidth: 2),
-                                        )
-                                      : const Icon(Icons.network_check_rounded,
-                                          size: 18),
-                                  label: const Text('Tes Koneksi'),
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size.fromHeight(44),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: () async {
-                                    if (aiPrefs.aiProvider == AiProvider.gemini) {
-                                      await aiPrefs.saveGeminiConfig(
-                                        _geminiKeyController.text,
-                                        _geminiModelController.text,
-                                      );
-                                    } else {
-                                      await aiPrefs.saveLmStudioConfig(
-                                        _lmUrlController.text,
-                                        _lmModelController.text,
-                                      );
-                                    }
-                                    TopNotif.showSuccess(
-                                      'Konfigurasi AI Disimpan',
-                                      'Pengaturan AI telah diperbarui.',
-                                    );
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.monzoTeal,
-                                    foregroundColor: Colors.white,
-                                    minimumSize: const Size.fromHeight(44),
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: const Text('Simpan AI',
-                                      style: TextStyle(fontWeight: FontWeight.bold)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 18),
 
-                    // 5. PUTAR ULANG TUTORIAL
-                    AppleCard(
-                      onTap: () async {
-                        await userPrefs.resetTutorial();
-                        TopNotif.showInfo(
-                          'Tutorial Direset',
-                          'Panduan interaktif akan muncul kembali di tiap halaman.',
-                        );
-                        widget.onNavigateToDashboard();
-                      },
-                      child: const Row(
-                        children: [
-                          Icon(Icons.help_outline_rounded, color: AppColors.monzoTeal),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Putar Ulang Panduan Interaktif',
+                      // 2. MATA UANG & KURS
+                      const CopilotSectionHeader(title: 'Mata Uang & Valas'),
+                      const SizedBox(height: 10),
+                      AppleCard(
+                        key: _currencyKey,
+                        cornerRadius: 24,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Mata Uang Utama',
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
-                                fontSize: 14,
+                                fontSize: 15,
                                 color: AppColors.monzoTextPrimary,
                               ),
                             ),
-                          ),
-                          Icon(Icons.chevron_right_rounded,
-                              color: AppColors.monzoTextSecondary),
-                        ],
+                            const SizedBox(height: 3),
+                            const Text(
+                              'Konversi otomatis seluruh saldo & transaksi',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.monzoTextTertiary,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: CurrencyConfig.supportedCurrencies.map((c) {
+                                final sel = userPrefs.selectedCurrency == c.code;
+                                return PressableScale(
+                                  onTap: () async {
+                                    await userPrefs.saveSelectedCurrency(c.code);
+                                    TopNotif.showInfo(
+                                      'Mata Uang Diubah',
+                                      'Tampilan sekarang menggunakan ${c.name} (${c.code}).',
+                                    );
+                                  },
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 160),
+                                    curve: EmilCurves.easeOut,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: sel
+                                          ? AppColors.copilotBlueSoft
+                                          : AppColors.monzoElevated,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: sel
+                                            ? AppColors.copilotBlueBorder
+                                            : Colors.transparent,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${c.code} (${c.symbol})',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight:
+                                            sel ? FontWeight.w600 : FontWeight.w500,
+                                        color: sel
+                                            ? AppColors.copilotBlue
+                                            : AppColors.monzoTextSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      const CurrencyExchangeCard(),
+                      const SizedBox(height: 18),
+
+                      // 3. MANAJEMEN DOMPET
+                      const CopilotSectionHeader(title: 'Rekening & Dompet'),
+                      const SizedBox(height: 10),
+                      AppleCard(
+                        key: _walletsKey,
+                        cornerRadius: 24,
+                        onTap: () => showWalletManagerSheet(context),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: ShapeDecoration(
+                                color: AppColors.copilotBlueSoft,
+                                shape: AppColors.squircle(12),
+                              ),
+                              child: const Icon(
+                                Icons.account_balance_wallet_rounded,
+                                color: AppColors.copilotBlue,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Kelola Dompet & Rekening',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14.5,
+                                      color: AppColors.monzoTextPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${repo.accounts.length} dompet aktif terdaftar',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.monzoTextTertiary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: AppColors.monzoTextTertiary,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // 4. KONFIGURASI AI ENGINE
+                      const CopilotSectionHeader(title: 'Kecerdasan Buatan (AI)'),
+                      const SizedBox(height: 10),
+                      AppleCard(
+                        key: _aiConfigKey,
+                        cornerRadius: 24,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(Icons.auto_awesome_rounded,
+                                    color: AppColors.copilotBlue, size: 19),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Provider AI Aktif',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                    color: AppColors.monzoTextPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            AppleSegmentedControl<AiProvider>(
+                              items: AiProvider.values,
+                              selectedItem: aiPrefs.aiProvider,
+                              onItemSelected: (p) => aiPrefs.saveAiProvider(p),
+                              labelProvider: (p) =>
+                                  p == AiProvider.gemini ? 'Google Gemini' : 'LM Studio',
+                            ),
+                            const SizedBox(height: 14),
+                            if (aiPrefs.aiProvider == AiProvider.gemini) ...[
+                              TextField(
+                                controller: _geminiKeyController,
+                                obscureText: !_isApiKeyVisible,
+                                decoration: InputDecoration(
+                                  labelText: 'Gemini API Key',
+                                  suffixIcon: IconButton(
+                                    icon: Icon(_isApiKeyVisible
+                                        ? Icons.visibility_off_rounded
+                                        : Icons.visibility_rounded),
+                                    onPressed: () => setState(
+                                        () => _isApiKeyVisible = !_isApiKeyVisible),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _geminiModelController,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Model Gemini',
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  PressableScale(
+                                    onTap: _isFetchingModels
+                                        ? null
+                                        : () => _fetchModels(aiService),
+                                    child: Container(
+                                      width: 46,
+                                      height: 46,
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.monzoElevated,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: _isFetchingModels
+                                          ? const Padding(
+                                              padding: EdgeInsets.all(13),
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: AppColors.copilotBlue,
+                                              ),
+                                            )
+                                          : const Icon(Icons.refresh_rounded,
+                                              color: AppColors.copilotBlue, size: 20),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (_availableModels.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  height: 36,
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: _availableModels.length,
+                                    separatorBuilder: (_, __) =>
+                                        const SizedBox(width: 6),
+                                    itemBuilder: (_, idx) {
+                                      final m = _availableModels[idx];
+                                      return PressableScale(
+                                        onTap: () => setState(
+                                            () => _geminiModelController.text = m.id),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 8),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.copilotBlueSoft,
+                                            borderRadius: BorderRadius.circular(100),
+                                          ),
+                                          child: Text(
+                                            m.id,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.copilotBlue,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ] else ...[
+                              TextField(
+                                controller: _lmUrlController,
+                                decoration: const InputDecoration(
+                                  labelText: 'LM Studio Base URL',
+                                  hintText: 'http://10.0.2.2:1234/v1',
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _lmModelController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Model Identifier',
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: CopilotSoftButton(
+                                    label: _isTestingConnection ? 'MENGUJI...' : 'TES KONEKSI',
+                                    icon: Icons.network_check_rounded,
+                                    isPrimary: false,
+                                    onTap: _isTestingConnection
+                                        ? null
+                                        : () => _testConnection(aiService, aiPrefs),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: CopilotSoftButton(
+                                    label: 'SIMPAN AI',
+                                    icon: Icons.check_rounded,
+                                    onTap: () async {
+                                      if (aiPrefs.aiProvider == AiProvider.gemini) {
+                                        await aiPrefs.saveGeminiConfig(
+                                          _geminiKeyController.text,
+                                          _geminiModelController.text,
+                                        );
+                                      } else {
+                                        await aiPrefs.saveLmStudioConfig(
+                                          _lmUrlController.text,
+                                          _lmModelController.text,
+                                        );
+                                      }
+                                      TopNotif.showSuccess(
+                                        'Konfigurasi AI Disimpan',
+                                        'Pengaturan AI telah diperbarui.',
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // 5. PUTAR ULANG TUTORIAL
+                      const CopilotSectionHeader(title: 'Bantuan'),
+                      const SizedBox(height: 10),
+                      AppleCard(
+                        cornerRadius: 24,
+                        onTap: () async {
+                          await userPrefs.resetTutorial();
+                          TopNotif.showInfo(
+                            'Tutorial Direset',
+                            'Panduan interaktif akan muncul kembali di tiap halaman.',
+                          );
+                          widget.onNavigateToDashboard();
+                        },
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: ShapeDecoration(
+                                color: AppColors.monzoElevated,
+                                shape: AppColors.squircle(12),
+                              ),
+                              child: const Icon(Icons.help_outline_rounded,
+                                  color: AppColors.copilotBlue, size: 19),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Text(
+                                'Putar Ulang Panduan Interaktif',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                  color: AppColors.monzoTextPrimary,
+                                ),
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded,
+                                color: AppColors.monzoTextTertiary),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        if (!userPrefs.isTutorialSettingsCompleted)
-          FeatureTutorialOverlay(
-            steps: tutorialSteps,
-            currentStepIndex: _tutorialStepIndex,
-            onNext: () => setState(() => _tutorialStepIndex++),
-            onBack: () => setState(() => _tutorialStepIndex--),
-            onSkip: () => userPrefs.setTutorialSettingsCompleted(true),
-            onFinish: () => userPrefs.setTutorialSettingsCompleted(true),
-          ),
-      ],
+          if (!userPrefs.isTutorialSettingsCompleted)
+            FeatureTutorialOverlay(
+              steps: tutorialSteps,
+              currentStepIndex: _tutorialStepIndex,
+              onNext: () => setState(() => _tutorialStepIndex++),
+              onBack: () => setState(() => _tutorialStepIndex--),
+              onSkip: () => userPrefs.setTutorialSettingsCompleted(true),
+              onFinish: () => userPrefs.setTutorialSettingsCompleted(true),
+            ),
+        ],
+      ),
     );
   }
 }
