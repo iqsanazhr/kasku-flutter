@@ -255,35 +255,121 @@ Kategori yang disarankan harus salah satu dari:
     return resultList;
   }
 
-  Future<String> _callGeminiText(String prompt, String apiKey, String model) async {
-    if (apiKey.trim().isEmpty) {
+  static const List<String> _geminiFallbacks = [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash',
+    'gemini-2.0-flash-lite',
+  ];
+
+  List<String> _buildCandidateModels(String primaryModel) {
+    final clean = primaryModel.trim();
+    final list = <String>[if (clean.isNotEmpty) clean];
+    for (final fb in _geminiFallbacks) {
+      if (!list.contains(fb)) list.add(fb);
+    }
+    return list;
+  }
+
+  Future<String> _postGeminiWithFallback({
+    required String apiKey,
+    required String model,
+    required Map<String, dynamic> payload,
+    required Duration timeout,
+  }) async {
+    final cleanKey = apiKey.trim();
+    if (cleanKey.isEmpty) {
       throw Exception('API Key Gemini belum diatur di Pengaturan.');
     }
-    final uri = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/${model.trim()}:generateContent?key=${apiKey.trim()}');
-    final body = jsonEncode({
-      'contents': [
-        {
-          'role': 'user',
-          'parts': [
-            {'text': prompt}
-          ]
+
+    final candidates = _buildCandidateModels(model);
+    final body = jsonEncode(payload);
+    int? lastStatus;
+    String lastBody = '';
+
+    for (final candidate in candidates) {
+      final uri = Uri.parse(
+          'https://generativelanguage.googleapis.com/v1beta/models/$candidate:generateContent?key=$cleanKey');
+
+      // Up to 2 quick attempts on transient 503/500 before falling back to next model
+      for (int attempt = 0; attempt < 2; attempt++) {
+        final response = await http
+            .post(
+              uri,
+              headers: {'Content-Type': 'application/json; charset=utf-8'},
+              body: body,
+            )
+            .timeout(timeout);
+
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+          final cands = decoded['candidates'] as List<dynamic>?;
+          final text =
+              cands?.firstOrNull?['content']?['parts']?[0]?['text'] as String?;
+          if (text != null && text.isNotEmpty) {
+            return text;
+          }
+          throw Exception('Respon Gemini kosong.');
         }
-      ]
-    });
 
-    final response = await http
-        .post(uri, headers: {'Content-Type': 'application/json; charset=utf-8'}, body: body)
-        .timeout(const Duration(seconds: 90));
+        lastStatus = response.statusCode;
+        lastBody = response.body;
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('Gemini API Error (${response.statusCode}): ${response.body}');
+        // Invalid key / permission error: stop immediately, no point retrying other models
+        if (response.statusCode == 400 ||
+            response.statusCode == 401 ||
+            response.statusCode == 403) {
+          throw Exception(
+              'API Key Gemini tidak valid atau ditolak (${response.statusCode}). Periksa API Key di Pengaturan.');
+        }
+
+        // Transient server overload (503/500): brief backoff then retry once
+        if ((response.statusCode == 503 || response.statusCode == 500) &&
+            attempt == 0) {
+          await Future.delayed(const Duration(milliseconds: 700));
+          continue;
+        }
+
+        // Rate limited (429), unavailable (503), or deprecated/not found (404): try next fallback model
+        if (response.statusCode == 503 ||
+            response.statusCode == 500 ||
+            response.statusCode == 429 ||
+            response.statusCode == 404) {
+          break;
+        }
+
+        throw Exception('Gemini API Error (${response.statusCode}): $lastBody');
+      }
     }
-    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-    final candidates = decoded['candidates'] as List<dynamic>?;
-    final text = candidates?.firstOrNull?['content']?['parts']?[0]?['text'] as String?;
-    if (text == null) throw Exception('Gemini response empty');
-    return text;
+
+    if (lastStatus == 503) {
+      throw Exception(
+          'Server Google Gemini sedang padat (503) di semua model cadangan. Tunggu beberapa saat lalu coba lagi.');
+    }
+    if (lastStatus == 429) {
+      throw Exception(
+          'Kuota/rate limit API Key Gemini sedang penuh (429). Tunggu 1 menit atau ganti model di Pengaturan.');
+    }
+    throw Exception('Gemini API Error ($lastStatus): $lastBody');
+  }
+
+  Future<String> _callGeminiText(
+      String prompt, String apiKey, String model) async {
+    return _postGeminiWithFallback(
+      apiKey: apiKey,
+      model: model,
+      timeout: const Duration(seconds: 60),
+      payload: {
+        'contents': [
+          {
+            'role': 'user',
+            'parts': [
+              {'text': prompt}
+            ]
+          }
+        ]
+      },
+    );
   }
 
   Future<String> _callGeminiVision(
@@ -293,40 +379,27 @@ Kategori yang disarankan harus salah satu dari:
     String apiKey,
     String model,
   ) async {
-    if (apiKey.trim().isEmpty) {
-      throw Exception('API Key Gemini belum diatur di Pengaturan.');
-    }
-    final uri = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/${model.trim()}:generateContent?key=${apiKey.trim()}');
-    final body = jsonEncode({
-      'contents': [
-        {
-          'role': 'user',
-          'parts': [
-            {'text': prompt},
-            {
-              'inlineData': {
-                'mimeType': mimeType,
-                'data': base64Image,
+    return _postGeminiWithFallback(
+      apiKey: apiKey,
+      model: model,
+      timeout: const Duration(seconds: 90),
+      payload: {
+        'contents': [
+          {
+            'role': 'user',
+            'parts': [
+              {'text': prompt},
+              {
+                'inlineData': {
+                  'mimeType': mimeType,
+                  'data': base64Image,
+                }
               }
-            }
-          ]
-        }
-      ]
-    });
-
-    final response = await http
-        .post(uri, headers: {'Content-Type': 'application/json; charset=utf-8'}, body: body)
-        .timeout(const Duration(seconds: 120));
-
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('Gemini API Error (${response.statusCode}): ${response.body}');
-    }
-    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-    final candidates = decoded['candidates'] as List<dynamic>?;
-    final text = candidates?.firstOrNull?['content']?['parts']?[0]?['text'] as String?;
-    if (text == null) throw Exception('Gemini vision response empty');
-    return text;
+            ]
+          }
+        ]
+      },
+    );
   }
 
   Future<String> _callLmStudioText(String prompt, String baseUrl, String model) async {
