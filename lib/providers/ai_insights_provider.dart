@@ -354,15 +354,17 @@ class AiInsightsProvider extends ChangeNotifier {
       buf.writeln(
           '- Kurs Valuta Asing Terkini: $currencyExchangeContext | Acuan: ${CurrencyConfig.instance.getRatesTableSummary()}');
 
-      final rawAnswer = await aiService.askFinancialAssistant(
-        question: trimmed,
-        financialContext: buf.toString(),
-        provider: aiPreferences.aiProvider,
-        geminiApiKey: aiPreferences.geminiApiKey,
-        geminiModel: aiPreferences.geminiModel,
-        lmStudioUrl: aiPreferences.lmStudioUrl,
-        lmStudioModel: aiPreferences.lmStudioModel,
-      );
+      final rawAnswer = await aiService
+          .askFinancialAssistant(
+            question: trimmed,
+            financialContext: buf.toString(),
+            provider: aiPreferences.aiProvider,
+            geminiApiKey: aiPreferences.geminiApiKey,
+            geminiModel: aiPreferences.geminiModel,
+            lmStudioUrl: aiPreferences.lmStudioUrl,
+            lmStudioModel: aiPreferences.lmStudioModel,
+          )
+          .timeout(const Duration(seconds: 40));
 
       final actionRegex = RegExp(r'<<<ACTION_JSON>>>\s*([\s\S]*?)\s*<<<END_ACTION>>>');
       final match = actionRegex.firstMatch(rawAnswer);

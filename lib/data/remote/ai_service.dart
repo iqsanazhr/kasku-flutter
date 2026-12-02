@@ -280,35 +280,74 @@ Kategori yang disarankan harus salah satu dari:
   List<String>? _cachedLiveModels;
   String? _cachedKeyHash;
 
-  Future<List<String>> _resolveCandidateModels(
+  Future<List<String>> _fetchFallbackModelsLazily(
       String primaryModel, String cleanKey) async {
     final clean = primaryModel.trim();
-    final list = <String>[if (clean.isNotEmpty) clean];
+    final keySig =
+        cleanKey.length > 8 ? cleanKey.substring(cleanKey.length - 8) : cleanKey;
 
-    // Add stable aliases first
-    for (final alias in const ['gemini-flash-latest', 'gemini-2.5-flash']) {
-      if (!list.contains(alias)) list.add(alias);
-    }
-
-    // Dynamically discover active models for this API key (cached per key)
-    final keySig = cleanKey.length > 8 ? cleanKey.substring(cleanKey.length - 8) : cleanKey;
     if (_cachedLiveModels == null || _cachedKeyHash != keySig) {
       try {
-        final live = await fetchAvailableGeminiModels(cleanKey);
-        _cachedLiveModels = live.map((m) => m.id).take(6).toList();
+        final live = await fetchAvailableGeminiModels(cleanKey)
+            .timeout(const Duration(seconds: 6));
+        // Prefer fast non-thinking Flash models for snappy fallback
+        final fast = live
+            .map((m) => m.id)
+            .where((id) {
+              final l = id.toLowerCase();
+              return l.contains('flash') && !l.contains('thinking');
+            })
+            .toList();
+        _cachedLiveModels =
+            (fast.isNotEmpty ? fast : live.map((m) => m.id).toList())
+                .take(4)
+                .toList();
         _cachedKeyHash = keySig;
       } catch (_) {
-        // Ignore discovery failure; proceed with primary & aliases
+        _cachedLiveModels = const ['gemini-flash-latest', 'gemini-2.5-flash'];
       }
     }
 
-    if (_cachedLiveModels != null) {
-      for (final m in _cachedLiveModels!) {
-        if (!list.contains(m)) list.add(m);
+    final fallbacks = <String>[];
+    for (final m in _cachedLiveModels!) {
+      if (m != clean && !fallbacks.contains(m)) {
+        fallbacks.add(m);
       }
+      if (fallbacks.length >= 2) break;
     }
+    if (fallbacks.isEmpty && clean != 'gemini-flash-latest') {
+      fallbacks.add('gemini-flash-latest');
+    }
+    return fallbacks;
+  }
 
-    return list.take(6).toList();
+  Future<(String? text, int? statusCode, String rawBody)> _trySingleGeminiModel({
+    required String cleanKey,
+    required String modelId,
+    required String body,
+    required Duration timeout,
+  }) async {
+    final uri = Uri.parse(
+        'https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent?key=$cleanKey');
+    final response = await http
+        .post(
+          uri,
+          headers: {'Content-Type': 'application/json; charset=utf-8'},
+          body: body,
+        )
+        .timeout(timeout);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final cands = decoded['candidates'] as List<dynamic>?;
+      final text =
+          cands?.firstOrNull?['content']?['parts']?[0]?['text'] as String?;
+      if (text != null && text.isNotEmpty) {
+        return (text, response.statusCode, '');
+      }
+      return (null, 502, 'Respon Gemini kosong.');
+    }
+    return (null, response.statusCode, response.body);
   }
 
   Future<String> _postGeminiWithFallback({
@@ -322,82 +361,79 @@ Kategori yang disarankan harus salah satu dari:
       throw Exception('API Key Gemini belum diatur di Pengaturan.');
     }
 
-    final candidates = await _resolveCandidateModels(model, cleanKey);
+    final primary = model.trim().isEmpty ? 'gemini-flash-latest' : model.trim();
     final body = jsonEncode(payload);
     int? lastStatus;
     String lastBody = '';
     bool saw503 = false;
 
-    for (final candidate in candidates) {
-      final uri = Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/models/$candidate:generateContent?key=$cleanKey');
+    // 1) FAST PATH: Call the user's selected model immediately (zero discovery delay!)
+    try {
+      final (text, status, errBody) = await _trySingleGeminiModel(
+        cleanKey: cleanKey,
+        modelId: primary,
+        body: body,
+        timeout: timeout,
+      );
+      if (text != null) {
+        lastWorkingGeminiModel = primary;
+        return text;
+      }
+      lastStatus = status;
+      lastBody = errBody;
+      if (status == 503) saw503 = true;
+      if (status == 400 || status == 401 || status == 403) {
+        throw Exception(
+            'API Key Gemini tidak valid atau ditolak ($status). Periksa API Key di Pengaturan.');
+      }
+    } catch (e) {
+      if (e.toString().contains('API Key Gemini tidak valid')) rethrow;
+      lastBody = e.toString();
+    }
 
-      // Up to 2 quick attempts on transient 503/500 before falling back to next active model
-      for (int attempt = 0; attempt < 2; attempt++) {
-        final response = await http
-            .post(
-              uri,
-              headers: {'Content-Type': 'application/json; charset=utf-8'},
-              body: body,
-            )
-            .timeout(timeout);
-
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-          final cands = decoded['candidates'] as List<dynamic>?;
-          final text =
-              cands?.firstOrNull?['content']?['parts']?[0]?['text'] as String?;
-          if (text != null && text.isNotEmpty) {
-            lastWorkingGeminiModel = candidate;
-            return text;
-          }
-          throw Exception('Respon Gemini kosong.');
+    // 2) LAZY FALLBACK: Only triggered when primary failed (404 / 503 / 429 / timeout).
+    // Tries at most 2 fast live Flash models with strict 15s cap each.
+    final fallbacks = await _fetchFallbackModelsLazily(primary, cleanKey);
+    for (final fb in fallbacks) {
+      try {
+        final (text, status, errBody) = await _trySingleGeminiModel(
+          cleanKey: cleanKey,
+          modelId: fb,
+          body: body,
+          timeout: const Duration(seconds: 15),
+        );
+        if (text != null) {
+          lastWorkingGeminiModel = fb;
+          return text;
         }
-
-        lastStatus = response.statusCode;
-        lastBody = response.body;
-        if (response.statusCode == 503) saw503 = true;
-
-        // Invalid key / permission error: stop immediately
-        if (response.statusCode == 400 ||
-            response.statusCode == 401 ||
-            response.statusCode == 403) {
+        lastStatus = status;
+        lastBody = errBody;
+        if (status == 503) saw503 = true;
+        if (status == 400 || status == 401 || status == 403) {
           throw Exception(
-              'API Key Gemini tidak valid atau ditolak (${response.statusCode}). Periksa API Key di Pengaturan.');
+              'API Key Gemini tidak valid atau ditolak ($status). Periksa API Key di Pengaturan.');
         }
-
-        // Transient server overload (503/500): brief backoff then retry once
-        if ((response.statusCode == 503 || response.statusCode == 500) &&
-            attempt == 0) {
-          await Future.delayed(const Duration(milliseconds: 600));
-          continue;
-        }
-
-        // 503/500/429/404 -> immediately try next live active model
-        if (response.statusCode == 503 ||
-            response.statusCode == 500 ||
-            response.statusCode == 429 ||
-            response.statusCode == 404) {
-          break;
-        }
-
-        throw Exception('Gemini API Error (${response.statusCode}): $lastBody');
+      } catch (e) {
+        if (e.toString().contains('API Key Gemini tidak valid')) rethrow;
+        lastBody = e.toString();
       }
     }
 
     if (saw503) {
       throw Exception(
-          'Server Google Gemini sedang padat (503) di model aktif saat ini. Ketuk "Muat Model" lalu coba pilih model lain atau tunggu sebentar.');
+          'Server Google Gemini sedang padat (503). Coba kirim ulang beberapa detik lagi.');
     }
     if (lastStatus == 429) {
       throw Exception(
-          'Kuota/rate limit API Key Gemini sedang penuh (429). Tunggu 1 menit atau ganti model di Pengaturan.');
+          'Kuota/rate limit API Key Gemini sedang penuh (429). Tunggu 1 menit lalu coba lagi.');
     }
     if (lastStatus == 404) {
       throw Exception(
-          'Model "$model" sudah tidak tersedia (404). Ketuk "Muat Model" di Pengaturan lalu pilih model aktif dari daftar.');
+          'Model "$primary" tidak tersedia (404). Ketuk tombol Refresh Model di Pengaturan.');
     }
-    throw Exception('Gemini API Error ($lastStatus): $lastBody');
+    throw Exception(lastStatus != null
+        ? 'Gemini API Error ($lastStatus): $lastBody'
+        : 'Koneksi Gemini timeout/gagal: $lastBody');
   }
 
   Future<String> _callGeminiText(
@@ -405,7 +441,7 @@ Kategori yang disarankan harus salah satu dari:
     return _postGeminiWithFallback(
       apiKey: apiKey,
       model: model,
-      timeout: const Duration(seconds: 60),
+      timeout: const Duration(seconds: 18),
       payload: {
         'contents': [
           {
@@ -429,7 +465,7 @@ Kategori yang disarankan harus salah satu dari:
     return _postGeminiWithFallback(
       apiKey: apiKey,
       model: model,
-      timeout: const Duration(seconds: 90),
+      timeout: const Duration(seconds: 35),
       payload: {
         'contents': [
           {
