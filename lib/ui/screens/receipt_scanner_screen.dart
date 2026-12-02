@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -26,8 +27,18 @@ class ReceiptScannerScreen extends StatefulWidget {
   State<ReceiptScannerScreen> createState() => _ReceiptScannerScreenState();
 }
 
-class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
+class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
+    with WidgetsBindingObserver {
   final ImagePicker _picker = ImagePicker();
+
+  List<CameraDescription> _cameras = const [];
+  CameraController? _cameraController;
+  int _cameraIndex = 0;
+  bool _isInitializingCamera = true;
+  bool _isTakingPicture = false;
+  bool _flashOn = false;
+  String? _cameraError;
+
   Uint8List? _imageBytes;
   bool _isScanning = false;
   ReceiptScanResult? _scanResult;
@@ -39,10 +50,168 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
   int? _selectedAccountId;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _initCamera();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _cameraController?.dispose();
     _storeController.dispose();
     _amountController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+
+    if (state == AppLifecycleState.inactive) {
+      controller.dispose();
+      _cameraController = null;
+    } else if (state == AppLifecycleState.resumed &&
+        _imageBytes == null &&
+        _scanResult == null) {
+      _startCameraController(_cameraIndex);
+    }
+  }
+
+  Future<void> _initCamera() async {
+    setState(() {
+      _isInitializingCamera = true;
+      _cameraError = null;
+    });
+    try {
+      final cams = await availableCameras();
+      if (!mounted) return;
+      if (cams.isEmpty) {
+        setState(() {
+          _cameras = const [];
+          _isInitializingCamera = false;
+          _cameraError = 'Tidak ada kamera terdeteksi pada perangkat ini.';
+        });
+        return;
+      }
+      final backIdx = cams.indexWhere(
+        (c) => c.lensDirection == CameraLensDirection.back,
+      );
+      _cameras = cams;
+      _cameraIndex = backIdx >= 0 ? backIdx : 0;
+      await _startCameraController(_cameraIndex);
+    } on CameraException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isInitializingCamera = false;
+        _cameraError = e.code == 'CameraAccessDenied' ||
+                e.code == 'CameraAccessDeniedWithoutPrompt'
+            ? 'Izin kamera ditolak. Aktifkan izin kamera untuk memindai struk secara langsung.'
+            : (e.description ?? 'Gagal menyalakan kamera (${e.code}).');
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isInitializingCamera = false;
+        _cameraError = 'Kamera tidak tersedia: $e';
+      });
+    }
+  }
+
+  Future<void> _startCameraController(int index) async {
+    if (_cameras.isEmpty) return;
+    final oldController = _cameraController;
+    _cameraController = null;
+    await oldController?.dispose();
+
+    final controller = CameraController(
+      _cameras[index],
+      ResolutionPreset.high,
+      enableAudio: false,
+      imageFormatGroup: ImageFormatGroup.jpeg,
+    );
+
+    try {
+      await controller.initialize();
+      await controller.setFlashMode(FlashMode.off);
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _cameraController = controller;
+        _flashOn = false;
+        _isInitializingCamera = false;
+        _cameraError = null;
+      });
+    } on CameraException catch (e) {
+      await controller.dispose();
+      if (!mounted) return;
+      setState(() {
+        _isInitializingCamera = false;
+        _cameraError = e.code == 'CameraAccessDenied' ||
+                e.code == 'CameraAccessDeniedWithoutPrompt'
+            ? 'Izin kamera diperlukan agar preview kamera aktif.'
+            : (e.description ?? 'Gagal memuat kamera (${e.code}).');
+      });
+    }
+  }
+
+  Future<void> _toggleFlash() async {
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+    try {
+      final next = !_flashOn;
+      await controller.setFlashMode(next ? FlashMode.torch : FlashMode.off);
+      if (mounted) setState(() => _flashOn = next);
+    } catch (_) {}
+  }
+
+  Future<void> _switchCamera() async {
+    if (_cameras.length < 2) return;
+    setState(() => _isInitializingCamera = true);
+    _cameraIndex = (_cameraIndex + 1) % _cameras.length;
+    await _startCameraController(_cameraIndex);
+  }
+
+  Future<void> _captureFromLiveCamera() async {
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized) {
+      await _pickAndScan(ImageSource.camera);
+      return;
+    }
+    if (_isTakingPicture || _isScanning) return;
+
+    setState(() {
+      _isTakingPicture = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final file = await controller.takePicture();
+      final bytes = await file.readAsBytes();
+      if (_flashOn) {
+        try {
+          await controller.setFlashMode(FlashMode.off);
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        _flashOn = false;
+        _isTakingPicture = false;
+        _imageBytes = bytes;
+        _scanResult = null;
+      });
+      await _runAiScan(bytes);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isTakingPicture = false;
+        _errorMessage = 'Gagal mengambil foto struk: $e';
+      });
+    }
   }
 
   Future<void> _pickAndScan(ImageSource source) async {
@@ -54,6 +223,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
       );
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
+      if (!mounted) return;
       setState(() {
         _imageBytes = bytes;
         _scanResult = null;
@@ -61,6 +231,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
       });
       await _runAiScan(bytes);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage =
             'Tidak dapat membuka ${source == ImageSource.camera ? "kamera" : "galeri"}: $e';
@@ -91,8 +262,9 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
         lmStudioModel: aiPrefs.lmStudioModel,
       );
 
-      final expenseCats =
-          repo.categories.where((c) => c.type == TransactionType.expense).toList();
+      final expenseCats = repo.categories
+          .where((c) => c.type == TransactionType.expense)
+          .toList();
       final matchedCat = expenseCats
               .where((c) => c.name
                   .toLowerCase()
@@ -100,6 +272,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
               .firstOrNull ??
           expenseCats.firstOrNull;
 
+      if (!mounted) return;
       setState(() {
         _scanResult = res;
         _storeController.text = res.storeName;
@@ -111,6 +284,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
         _selectedAccountId = repo.accounts.firstOrNull?.id;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = e.toString().replaceFirst('Exception: ', '');
       });
@@ -121,15 +295,19 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
 
   Future<void> _saveScannedTransaction() async {
     final repo = context.read<KasKuRepository>();
-    final expenseCats =
-        repo.categories.where((c) => c.type == TransactionType.expense).toList();
-    final cat = expenseCats.where((c) => c.id == _selectedCategoryId).firstOrNull ??
-        expenseCats.firstOrNull;
-    final acc = repo.accounts.where((a) => a.id == _selectedAccountId).firstOrNull ??
-        repo.accounts.firstOrNull;
+    final expenseCats = repo.categories
+        .where((c) => c.type == TransactionType.expense)
+        .toList();
+    final cat =
+        expenseCats.where((c) => c.id == _selectedCategoryId).firstOrNull ??
+            expenseCats.firstOrNull;
+    final acc =
+        repo.accounts.where((a) => a.id == _selectedAccountId).firstOrNull ??
+            repo.accounts.firstOrNull;
 
     final amount =
-        double.tryParse(_amountController.text.replaceAll(',', '.').trim()) ?? 0.0;
+        double.tryParse(_amountController.text.replaceAll(',', '.').trim()) ??
+            0.0;
     if (cat == null || acc == null || amount <= 0) {
       TopNotif.showWarning(
         'Data Belum Lengkap',
@@ -165,11 +343,23 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
     widget.onNavigateBack();
   }
 
+  void _resetToLiveCamera() {
+    setState(() {
+      _scanResult = null;
+      _imageBytes = null;
+      _errorMessage = null;
+    });
+    if (_cameraController == null || !_cameraController!.value.isInitialized) {
+      _initCamera();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final repo = context.watch<KasKuRepository>();
-    final expenseCats =
-        repo.categories.where((c) => c.type == TransactionType.expense).toList();
+    final expenseCats = repo.categories
+        .where((c) => c.type == TransactionType.expense)
+        .toList();
     final topPad = MediaQuery.of(context).padding.top;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -194,7 +384,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
             SafeArea(
               child: Column(
                 children: [
-                  // Clean Top Bar (Single left close button + centered title + AI badge)
+                  // Clean Top Bar (Single left back button + centered title + Vision badge)
                   Padding(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 18, vertical: 10),
@@ -278,6 +468,9 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
   }
 
   Widget _buildCaptureView() {
+    final camReady =
+        _cameraController != null && _cameraController!.value.isInitialized;
+
     return Column(
       children: [
         Expanded(
@@ -290,156 +483,31 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
                 shape: AppColors.squircle(28),
                 shadows: AppColors.copilotCardShadow,
               ),
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
                   Expanded(
-                    child: CustomPaint(
-                      foregroundPainter: _CopilotLightBracketPainter(),
-                      child: Container(
-                        width: double.infinity,
-                        decoration: ShapeDecoration(
-                          color: const Color(0xFFF3F7FE),
-                          shape: AppColors.squircle(22),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(22),
+                      child: CustomPaint(
+                        foregroundPainter: _CopilotLightBracketPainter(
+                          onLiveCamera: camReady && _imageBytes == null,
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: _imageBytes != null
-                            ? Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(14),
-                                      child: Image.memory(
-                                        _imageBytes!,
-                                        fit: BoxFit.contain,
-                                      ),
-                                    ),
-                                  ),
-                                  if (_isScanning)
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(22),
-                                      child: BackdropFilter(
-                                        filter: ImageFilter.blur(
-                                            sigmaX: 10, sigmaY: 10),
-                                        child: Container(
-                                          color: Colors.white.withOpacity(0.84),
-                                          child: Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Container(
-                                                width: 58,
-                                                height: 58,
-                                                decoration: ShapeDecoration(
-                                                  color:
-                                                      AppColors.copilotBlueSoft,
-                                                  shape: AppColors.squircle(18),
-                                                ),
-                                                padding:
-                                                    const EdgeInsets.all(15),
-                                                child:
-                                                    const CircularProgressIndicator(
-                                                  color: AppColors.copilotBlue,
-                                                  strokeWidth: 2.8,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 16),
-                                              const Text(
-                                                'KasKu AI membaca struk...',
-                                                style: TextStyle(
-                                                  color: AppColors
-                                                      .monzoTextPrimary,
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 4),
-                                              const Text(
-                                                'Mengekstrak merchant, item & total belanja',
-                                                style: TextStyle(
-                                                  color: AppColors
-                                                      .monzoTextSecondary,
-                                                  fontSize: 12.5,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              )
-                            : Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 24),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Container(
-                                      width: 68,
-                                      height: 68,
-                                      decoration: ShapeDecoration(
-                                        color: AppColors.monzoSurface,
-                                        shape: AppColors.squircle(22),
-                                        shadows: AppColors.copilotCardShadow,
-                                      ),
-                                      child: const Icon(
-                                        Icons.document_scanner_rounded,
-                                        size: 32,
-                                        color: AppColors.copilotBlue,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 18),
-                                    const Text(
-                                      'Pindai Struk Belanja',
-                                      style: TextStyle(
-                                        color: AppColors.monzoTextPrimary,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: -0.3,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    const Text(
-                                      'Ambil foto atau pilih struk dari galeri. Gemini Vision otomatis mendeteksi toko, nominal, dan daftar belanjaanmu.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: AppColors.monzoTextSecondary,
-                                        fontSize: 13,
-                                        height: 1.45,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 20),
-                                    const Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      alignment: WrapAlignment.center,
-                                      children: [
-                                        _FeatureHintChip(
-                                          icon: Icons.storefront_rounded,
-                                          label: 'Nama Toko',
-                                        ),
-                                        _FeatureHintChip(
-                                          icon: Icons.payments_rounded,
-                                          label: 'Total & Pajak',
-                                        ),
-                                        _FeatureHintChip(
-                                          icon: Icons.receipt_long_rounded,
-                                          label: 'Rincian Item',
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
+                        child: Container(
+                          width: double.infinity,
+                          color: const Color(0xFFF3F7FE),
+                          child: _imageBytes != null
+                              ? _buildCapturedPreview()
+                              : camReady
+                                  ? _buildLiveCameraPreview()
+                                  : _buildCameraFallbackState(),
+                        ),
                       ),
                     ),
                   ),
 
                   if (_errorMessage != null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
@@ -478,7 +546,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
 
         // Copilot Light Bottom Action Card
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: ShapeDecoration(
@@ -496,7 +564,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
                         label: 'GALERI',
                         icon: Icons.photo_library_rounded,
                         isPrimary: true,
-                        onTap: _isScanning
+                        onTap: (_isScanning || _isTakingPicture)
                             ? null
                             : () => _pickAndScan(ImageSource.gallery),
                       ),
@@ -505,12 +573,18 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
                     Expanded(
                       flex: 2,
                       child: CopilotSoftButton(
-                        label: 'AMBIL FOTO STRUK',
+                        label: _isTakingPicture
+                            ? 'MEMOTRET...'
+                            : (_imageBytes != null
+                                ? 'FOTO BARU'
+                                : 'AMBIL FOTO STRUK'),
                         icon: Icons.camera_alt_rounded,
                         isSolid: true,
-                        onTap: _isScanning
+                        onTap: (_isScanning || _isTakingPicture)
                             ? null
-                            : () => _pickAndScan(ImageSource.camera),
+                            : (_imageBytes != null
+                                ? _resetToLiveCamera
+                                : _captureFromLiveCamera),
                       ),
                     ),
                   ],
@@ -532,6 +606,296 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildLiveCameraPreview() {
+    final controller = _cameraController!;
+    final previewSize = controller.value.previewSize;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (details) {
+            final box = context.findRenderObject() as RenderBox?;
+            if (box == null) return;
+            final local = box.globalToLocal(details.globalPosition);
+            final dx = (local.dx / constraints.maxWidth).clamp(0.0, 1.0);
+            final dy = (local.dy / constraints.maxHeight).clamp(0.0, 1.0);
+            try {
+              controller.setFocusPoint(Offset(dx, dy));
+              controller.setExposurePoint(Offset(dx, dy));
+            } catch (_) {}
+          },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (previewSize != null)
+                FittedBox(
+                  fit: BoxFit.cover,
+                  child: SizedBox(
+                    width: previewSize.height,
+                    height: previewSize.width,
+                    child: CameraPreview(controller),
+                  ),
+                )
+              else
+                CameraPreview(controller),
+
+              // Subtle frosted top-left live pill & top-right flash/flip controls
+              Positioned(
+                top: 14,
+                left: 14,
+                right: 14,
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(100),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 11, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.84),
+                            borderRadius: BorderRadius.circular(100),
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.9),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.monzoIncomeGreen,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Text(
+                                'Arahkan ke Struk',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.monzoTextPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    _FrostedCameraControl(
+                      icon: _flashOn
+                          ? Icons.flash_on_rounded
+                          : Icons.flash_off_rounded,
+                      active: _flashOn,
+                      onTap: _toggleFlash,
+                    ),
+                    if (_cameras.length > 1) ...[
+                      const SizedBox(width: 8),
+                      _FrostedCameraControl(
+                        icon: Icons.cameraswitch_rounded,
+                        onTap: _switchCamera,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              // Bottom gentle helper pill inside viewfinder
+              Positioned(
+                bottom: 14,
+                left: 24,
+                right: 24,
+                child: Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.82),
+                          borderRadius: BorderRadius.circular(100),
+                        ),
+                        child: const Text(
+                          'Ketuk layar untuk fokus • Tekan Ambil Foto',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.monzoTextPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCapturedPreview() {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(10),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.memory(
+              _imageBytes!,
+              fit: BoxFit.contain,
+            ),
+          ),
+        ),
+        if (_isScanning)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: Container(
+                color: Colors.white.withOpacity(0.86),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: ShapeDecoration(
+                        color: AppColors.copilotBlueSoft,
+                        shape: AppColors.squircle(18),
+                      ),
+                      padding: const EdgeInsets.all(15),
+                      child: const CircularProgressIndicator(
+                        color: AppColors.copilotBlue,
+                        strokeWidth: 2.8,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'KasKu AI membaca struk...',
+                      style: TextStyle(
+                        color: AppColors.monzoTextPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Mengekstrak merchant, item & total belanja',
+                      style: TextStyle(
+                        color: AppColors.monzoTextSecondary,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildCameraFallbackState() {
+    if (_isInitializingCamera) {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 58,
+            height: 58,
+            decoration: ShapeDecoration(
+              color: AppColors.monzoSurface,
+              shape: AppColors.squircle(18),
+              shadows: AppColors.copilotCardShadow,
+            ),
+            padding: const EdgeInsets.all(16),
+            child: const CircularProgressIndicator(
+              color: AppColors.copilotBlue,
+              strokeWidth: 2.6,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Menyalakan Kamera...',
+            style: TextStyle(
+              color: AppColors.monzoTextPrimary,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Menyiapkan live viewfinder AI Vision',
+            style: TextStyle(
+              color: AppColors.monzoTextSecondary,
+              fontSize: 12.5,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 66,
+            height: 66,
+            decoration: ShapeDecoration(
+              color: AppColors.monzoSurface,
+              shape: AppColors.squircle(22),
+              shadows: AppColors.copilotCardShadow,
+            ),
+            child: const Icon(
+              Icons.videocam_off_rounded,
+              size: 30,
+              color: AppColors.copilotBlue,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Kamera Belum Aktif',
+            style: TextStyle(
+              color: AppColors.monzoTextPrimary,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _cameraError ??
+                'Izinkan akses kamera atau pilih foto struk langsung dari galeri.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.monzoTextSecondary,
+              fontSize: 12.5,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 18),
+          CopilotSoftButton(
+            label: 'AKTIFKAN KAMERA',
+            icon: Icons.camera_rounded,
+            isPrimary: true,
+            onTap: _initCamera,
+          ),
+        ],
+      ),
     );
   }
 
@@ -558,37 +922,30 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
                   ),
                   child: Column(
                     children: [
-                      // Success pill + receipt thumbnail
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 11, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: AppColors.monzoIncomeContainer,
-                              borderRadius: BorderRadius.circular(100),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 11, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.monzoIncomeContainer,
+                          borderRadius: BorderRadius.circular(100),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.check_circle_rounded,
+                                color: AppColors.monzoIncomeGreen, size: 14),
+                            SizedBox(width: 5),
+                            Text(
+                              'STRUK BERHASIL DIEKSTRAK',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.5,
+                                color: AppColors.monzoIncomeGreen,
+                              ),
                             ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.check_circle_rounded,
-                                    color: AppColors.monzoIncomeGreen,
-                                    size: 14),
-                                SizedBox(width: 5),
-                                Text(
-                                  'STRUK BERHASIL DIEKSTRAK',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.5,
-                                    color: AppColors.monzoIncomeGreen,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 16),
                       const Text(
@@ -801,13 +1158,15 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
                                 width: sel ? 1.3 : 1.0,
                               ),
                             ),
-                            shadows: sel ? null : const [
-                              BoxShadow(
-                                color: Color(0x0A143352),
-                                blurRadius: 8,
-                                offset: Offset(0, 3),
-                              ),
-                            ],
+                            shadows: sel
+                                ? null
+                                : const [
+                                    BoxShadow(
+                                      color: Color(0x0A143352),
+                                      blurRadius: 8,
+                                      offset: Offset(0, 3),
+                                    ),
+                                  ],
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -930,10 +1289,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
                 child: CopilotSoftButton(
                   label: 'ULANG',
                   isPrimary: false,
-                  onTap: () => setState(() {
-                    _scanResult = null;
-                    _imageBytes = null;
-                  }),
+                  onTap: _resetToLiveCamera,
                 ),
               ),
               const SizedBox(width: 10),
@@ -954,54 +1310,67 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
   }
 }
 
-class _FeatureHintChip extends StatelessWidget {
+class _FrostedCameraControl extends StatelessWidget {
   final IconData icon;
-  final String label;
+  final bool active;
+  final VoidCallback onTap;
 
-  const _FeatureHintChip({
+  const _FrostedCameraControl({
     required this.icon,
-    required this.label,
+    required this.onTap,
+    this.active = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.monzoSurface,
-        borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: AppColors.copilotBlueBorder.withOpacity(0.6)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: AppColors.copilotBlue),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              color: AppColors.monzoTextPrimary,
+    return PressableScale(
+      onTap: onTap,
+      child: ClipOval(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: active
+                  ? AppColors.copilotBlue
+                  : Colors.white.withOpacity(0.84),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: active
+                    ? AppColors.copilotBlue
+                    : Colors.white.withOpacity(0.9),
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: active ? Colors.white : AppColors.monzoTextPrimary,
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
 class _CopilotLightBracketPainter extends CustomPainter {
+  final bool onLiveCamera;
+
+  const _CopilotLightBracketPainter({this.onLiveCamera = false});
+
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
-      ..color = AppColors.copilotBlue.withOpacity(0.55)
+      ..color = onLiveCamera
+          ? Colors.white.withOpacity(0.9)
+          : AppColors.copilotBlue.withOpacity(0.55)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
+      ..strokeWidth = 2.8
       ..strokeCap = StrokeCap.round;
 
-    const len = 22.0;
-    const pad = 14.0;
+    const len = 24.0;
+    const pad = 16.0;
 
     // Top-left
     canvas.drawLine(const Offset(pad, pad + len), const Offset(pad, pad), p);
@@ -1027,5 +1396,6 @@ class _CopilotLightBracketPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _CopilotLightBracketPainter oldDelegate) =>
+      oldDelegate.onLiveCamera != onLiveCamera;
 }
