@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -169,273 +170,675 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
     final repo = context.watch<KasKuRepository>();
     final expenseCats =
         repo.categories.where((c) => c.type == TransactionType.expense).toList();
+    final topPad = MediaQuery.of(context).padding.top;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: const Color(0xFF0B1424),
-        body: SafeArea(
-          child: Column(
-            children: [
-              // Top Bar
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    PressableScale(
-                      onTap: widget.onNavigateBack,
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.14),
-                          shape: BoxShape.circle,
+        backgroundColor: AppColors.monzoBackground,
+        body: Stack(
+          children: [
+            // Signature Copilot Atmospheric Blue Fade Header
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: topPad + 190,
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: AppColors.copilotAtmosphericHeader,
+                ),
+              ),
+            ),
+
+            SafeArea(
+              child: Column(
+                children: [
+                  // Clean Top Bar (Single left close button + centered title + AI badge)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                    child: Row(
+                      children: [
+                        PressableScale(
+                          onTap: widget.onNavigateBack,
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.18),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.28),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.arrow_back_rounded,
+                              color: Colors.white,
+                              size: 19,
+                            ),
+                          ),
                         ),
-                        child: const Icon(Icons.close_rounded,
-                            color: Colors.white, size: 20),
+                        const Expanded(
+                          child: Center(
+                            child: Text(
+                              'Scan Struk',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.18),
+                            borderRadius: BorderRadius.circular(100),
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.28),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.auto_awesome_rounded,
+                                  color: Colors.white, size: 13),
+                              SizedBox(width: 4),
+                              Text(
+                                'Vision',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  Expanded(
+                    child: _scanResult != null
+                        ? _buildResultView(repo, expenseCats)
+                        : _buildCaptureView(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCaptureView() {
+    return Column(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+            child: Container(
+              width: double.infinity,
+              decoration: ShapeDecoration(
+                color: AppColors.monzoSurface,
+                shape: AppColors.squircle(28),
+                shadows: AppColors.copilotCardShadow,
+              ),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: CustomPaint(
+                      foregroundPainter: _CopilotLightBracketPainter(),
+                      child: Container(
+                        width: double.infinity,
+                        decoration: ShapeDecoration(
+                          color: const Color(0xFFF3F7FE),
+                          shape: AppColors.squircle(22),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: _imageBytes != null
+                            ? Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: Image.memory(
+                                        _imageBytes!,
+                                        fit: BoxFit.contain,
+                                      ),
+                                    ),
+                                  ),
+                                  if (_isScanning)
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(22),
+                                      child: BackdropFilter(
+                                        filter: ImageFilter.blur(
+                                            sigmaX: 10, sigmaY: 10),
+                                        child: Container(
+                                          color: Colors.white.withOpacity(0.84),
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Container(
+                                                width: 58,
+                                                height: 58,
+                                                decoration: ShapeDecoration(
+                                                  color:
+                                                      AppColors.copilotBlueSoft,
+                                                  shape: AppColors.squircle(18),
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.all(15),
+                                                child:
+                                                    const CircularProgressIndicator(
+                                                  color: AppColors.copilotBlue,
+                                                  strokeWidth: 2.8,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 16),
+                                              const Text(
+                                                'KasKu AI membaca struk...',
+                                                style: TextStyle(
+                                                  color: AppColors
+                                                      .monzoTextPrimary,
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              const Text(
+                                                'Mengekstrak merchant, item & total belanja',
+                                                style: TextStyle(
+                                                  color: AppColors
+                                                      .monzoTextSecondary,
+                                                  fontSize: 12.5,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              )
+                            : Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 24),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      width: 68,
+                                      height: 68,
+                                      decoration: ShapeDecoration(
+                                        color: AppColors.monzoSurface,
+                                        shape: AppColors.squircle(22),
+                                        shadows: AppColors.copilotCardShadow,
+                                      ),
+                                      child: const Icon(
+                                        Icons.document_scanner_rounded,
+                                        size: 32,
+                                        color: AppColors.copilotBlue,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 18),
+                                    const Text(
+                                      'Pindai Struk Belanja',
+                                      style: TextStyle(
+                                        color: AppColors.monzoTextPrimary,
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: -0.3,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    const Text(
+                                      'Ambil foto atau pilih struk dari galeri. Gemini Vision otomatis mendeteksi toko, nominal, dan daftar belanjaanmu.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: AppColors.monzoTextSecondary,
+                                        fontSize: 13,
+                                        height: 1.45,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 20),
+                                    const Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      alignment: WrapAlignment.center,
+                                      children: [
+                                        _FeatureHintChip(
+                                          icon: Icons.storefront_rounded,
+                                          label: 'Nama Toko',
+                                        ),
+                                        _FeatureHintChip(
+                                          icon: Icons.payments_rounded,
+                                          label: 'Total & Pajak',
+                                        ),
+                                        _FeatureHintChip(
+                                          icon: Icons.receipt_long_rounded,
+                                          label: 'Rincian Item',
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
                       ),
                     ),
+                  ),
+
+                  if (_errorMessage != null) ...[
+                    const SizedBox(height: 12),
                     Container(
+                      width: double.infinity,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: AppColors.copilotBlue.withOpacity(0.22),
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(
-                            color: AppColors.copilotBlueSky.withOpacity(0.45)),
+                          horizontal: 14, vertical: 11),
+                      decoration: ShapeDecoration(
+                        color: AppColors.expenseRedContainer,
+                        shape: AppColors.squircle(14),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.auto_awesome_rounded,
-                              color: AppColors.copilotBlueSky, size: 15),
-                          SizedBox(width: 6),
-                          Text(
-                            'AI Vision Scanner',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12.5,
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            color: AppColors.monzoExpenseRed,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _errorMessage!,
+                              style: const TextStyle(
+                                color: AppColors.monzoExpenseRed,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 38),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+
+        // Copilot Light Bottom Action Card
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: ShapeDecoration(
+              color: AppColors.monzoSurface,
+              shape: AppColors.squircle(24),
+              shadows: AppColors.copilotCardShadow,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: CopilotSoftButton(
+                        label: 'GALERI',
+                        icon: Icons.photo_library_rounded,
+                        isPrimary: true,
+                        onTap: _isScanning
+                            ? null
+                            : () => _pickAndScan(ImageSource.gallery),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: CopilotSoftButton(
+                        label: 'AMBIL FOTO STRUK',
+                        icon: Icons.camera_alt_rounded,
+                        isSolid: true,
+                        onTap: _isScanning
+                            ? null
+                            : () => _pickAndScan(ImageSource.camera),
+                      ),
+                    ),
                   ],
                 ),
-              ),
+                if (_imageBytes != null && !_isScanning) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: CopilotSoftButton(
+                      label: 'PINDAI ULANG GAMBAR INI',
+                      icon: Icons.refresh_rounded,
+                      isPrimary: false,
+                      onTap: () => _runAiScan(_imageBytes!),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
-              Expanded(
-                child: _scanResult != null
-                    ? Container(
-                        margin: const EdgeInsets.only(top: 8),
-                        decoration: const ShapeDecoration(
-                          color: AppColors.monzoSurface,
-                          shape: ContinuousRectangleBorder(
-                            borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(68),
+  Widget _buildResultView(
+      KasKuRepository repo, List<CategoryModel> expenseCats) {
+    final symbol = CurrencyConfig.instance.getSymbol();
+
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Hero Amount & Merchant Card (Copilot Light Style)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                  decoration: ShapeDecoration(
+                    color: AppColors.monzoSurface,
+                    shape: AppColors.squircle(26),
+                    shadows: AppColors.copilotCardShadow,
+                  ),
+                  child: Column(
+                    children: [
+                      // Success pill + receipt thumbnail
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 11, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: AppColors.monzoIncomeContainer,
+                              borderRadius: BorderRadius.circular(100),
                             ),
-                          ),
-                        ),
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.all(22),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Center(
-                                child: Container(
-                                  width: 38,
-                                  height: 4,
-                                  margin: const EdgeInsets.only(bottom: 14),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.monzoBorder,
-                                    borderRadius: BorderRadius.circular(100),
-                                  ),
-                                ),
-                              ),
-                              const Text(
-                                'Hasil Ekstraksi Struk',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.monzoTextPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              TextField(
-                                controller: _storeController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Nama Toko / Merchant',
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              TextField(
-                                controller: _amountController,
-                                keyboardType: const TextInputType.numberWithOptions(
-                                    decimal: true),
-                                decoration: InputDecoration(
-                                  labelText:
-                                      'Total (${CurrencyConfig.instance.currentCurrency})',
-                                  prefixText: CurrencyConfig.instance.getSymbol(),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              const CopilotSectionHeader(title: 'Kategori'),
-                              const SizedBox(height: 8),
-                              SizedBox(
-                                height: 38,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: expenseCats.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(width: 8),
-                                  itemBuilder: (_, idx) {
-                                    final cat = expenseCats[idx];
-                                    final sel = cat.id == _selectedCategoryId;
-                                    return PressableScale(
-                                      onTap: () => setState(
-                                          () => _selectedCategoryId = cat.id),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 12, vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: sel
-                                              ? AppColors.copilotBlueSoft
-                                              : AppColors.monzoElevated,
-                                          borderRadius:
-                                              BorderRadius.circular(100),
-                                          border: Border.all(
-                                            color: sel
-                                                ? AppColors.copilotBlueBorder
-                                                : Colors.transparent,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          cat.name,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: sel
-                                                ? FontWeight.w600
-                                                : FontWeight.w500,
-                                            color: sel
-                                                ? AppColors.copilotBlue
-                                                : AppColors.monzoTextSecondary,
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              const CopilotSectionHeader(title: 'Dompet'),
-                              const SizedBox(height: 8),
-                              SizedBox(
-                                height: 38,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: repo.accounts.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(width: 8),
-                                  itemBuilder: (_, idx) {
-                                    final acc = repo.accounts[idx];
-                                    final sel = acc.id == _selectedAccountId;
-                                    return PressableScale(
-                                      onTap: () => setState(
-                                          () => _selectedAccountId = acc.id),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 12, vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: sel
-                                              ? AppColors.copilotBlueSoft
-                                              : AppColors.monzoElevated,
-                                          borderRadius:
-                                              BorderRadius.circular(100),
-                                          border: Border.all(
-                                            color: sel
-                                                ? AppColors.copilotBlueBorder
-                                                : Colors.transparent,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(mapIconName(acc.iconName),
-                                                size: 14,
-                                                color: sel
-                                                    ? AppColors.copilotBlue
-                                                    : AppColors.monzoTextSecondary),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              acc.name,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: sel
-                                                    ? FontWeight.w600
-                                                    : FontWeight.w500,
-                                                color: sel
-                                                    ? AppColors.copilotBlue
-                                                    : AppColors.monzoTextSecondary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                              if (_scanResult!.items.isNotEmpty) ...[
-                                const SizedBox(height: 16),
-                                const CopilotSectionHeader(title: 'Item Terdeteksi'),
-                                const SizedBox(height: 8),
-                                ..._scanResult!.items.map(
-                                  (it) => Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 3),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            '${it.quantity}x ${it.name}',
-                                            style: const TextStyle(fontSize: 12.5),
-                                          ),
-                                        ),
-                                        Text(
-                                          formatRupiah(it.price),
-                                          style: AppTheme.monoAmount(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.monzoTextSecondary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.check_circle_rounded,
+                                    color: AppColors.monzoIncomeGreen,
+                                    size: 14),
+                                SizedBox(width: 5),
+                                Text(
+                                  'STRUK BERHASIL DIEKSTRAK',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.5,
+                                    color: AppColors.monzoIncomeGreen,
                                   ),
                                 ),
                               ],
-                              const SizedBox(height: 22),
-                              Row(
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'TOTAL BELANJA',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.8,
+                          color: AppColors.monzoTextSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            symbol,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.monzoTextSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          IntrinsicWidth(
+                            child: TextField(
+                              controller: _amountController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
+                              textAlign: TextAlign.center,
+                              style: AppTheme.monoAmount(
+                                fontSize: 34,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.monzoTextPrimary,
+                              ),
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                filled: false,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                                hintText: '0',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      const Divider(height: 1, color: AppColors.monzoBorder),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          if (_imageBytes != null) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.memory(
+                                _imageBytes!,
+                                width: 38,
+                                height: 38,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ] else ...[
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: ShapeDecoration(
+                                color: AppColors.copilotBlueSoft,
+                                shape: AppColors.squircle(12),
+                              ),
+                              child: const Icon(
+                                Icons.storefront_rounded,
+                                size: 19,
+                                color: AppColors.copilotBlue,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: TextField(
+                              controller: _storeController,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.monzoTextPrimary,
+                              ),
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                filled: false,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                                hintText: 'Nama Toko / Merchant',
+                                hintStyle: TextStyle(
+                                  color: AppColors.monzoTextSecondary,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.edit_rounded,
+                            size: 16,
+                            color: AppColors.monzoTextSecondary,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+                const CopilotSectionHeader(title: 'Kategori'),
+                const SizedBox(height: 8),
+                AppleCard(
+                  cornerRadius: 22,
+                  padding: const EdgeInsets.all(14),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: expenseCats.map((cat) {
+                      final sel = cat.id == _selectedCategoryId;
+                      return PressableScale(
+                        onTap: () =>
+                            setState(() => _selectedCategoryId = cat.id),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          curve: EmilCurves.easeOut,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: ShapeDecoration(
+                            color: sel
+                                ? AppColors.copilotBlueSoft
+                                : AppColors.monzoElevated,
+                            shape: ContinuousRectangleBorder(
+                              borderRadius: BorderRadius.circular(26),
+                              side: BorderSide(
+                                color: sel
+                                    ? AppColors.copilotBlueBorder
+                                    : Colors.transparent,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                mapIconName(cat.iconName),
+                                size: 14,
+                                color: sel
+                                    ? AppColors.copilotBlue
+                                    : AppColors.monzoTextSecondary,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                cat.name,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight:
+                                      sel ? FontWeight.w600 : FontWeight.w500,
+                                  color: sel
+                                      ? AppColors.copilotBlue
+                                      : AppColors.monzoTextPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+                const CopilotSectionHeader(title: 'Sumber Dompet'),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 54,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: repo.accounts.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, idx) {
+                      final acc = repo.accounts[idx];
+                      final sel = acc.id == _selectedAccountId;
+                      return PressableScale(
+                        onTap: () =>
+                            setState(() => _selectedAccountId = acc.id),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          curve: EmilCurves.easeOut,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                          decoration: ShapeDecoration(
+                            color: sel
+                                ? AppColors.copilotBlueSoft
+                                : AppColors.monzoSurface,
+                            shape: ContinuousRectangleBorder(
+                              borderRadius: BorderRadius.circular(30),
+                              side: BorderSide(
+                                color: sel
+                                    ? AppColors.copilotBlue
+                                    : AppColors.monzoBorder,
+                                width: sel ? 1.3 : 1.0,
+                              ),
+                            ),
+                            shadows: sel ? null : const [
+                              BoxShadow(
+                                color: Color(0x0A143352),
+                                blurRadius: 8,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                mapIconName(acc.iconName),
+                                size: 16,
+                                color: sel
+                                    ? AppColors.copilotBlue
+                                    : AppColors.monzoTextSecondary,
+                              ),
+                              const SizedBox(width: 8),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Expanded(
-                                    child: CopilotSoftButton(
-                                      label: 'ULANG',
-                                      isPrimary: false,
-                                      onTap: () => setState(() {
-                                        _scanResult = null;
-                                        _imageBytes = null;
-                                      }),
+                                  Text(
+                                    acc.name,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: sel
+                                          ? AppColors.copilotBlue
+                                          : AppColors.monzoTextPrimary,
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: CopilotSoftButton(
-                                      label: 'SIMPAN',
-                                      icon: Icons.check_rounded,
-                                      isSolid: true,
-                                      onTap: _saveScannedTransaction,
+                                  Text(
+                                    formatRupiah(acc.balance),
+                                    style: AppTheme.monoAmount(
+                                      fontSize: 11,
+                                      color: AppColors.monzoTextSecondary,
                                     ),
                                   ),
                                 ],
@@ -443,232 +846,186 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
                             ],
                           ),
                         ),
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              child: CustomPaint(
-                                foregroundPainter: _ScannerBracketPainter(),
-                                child: Container(
-                                  width: double.infinity,
-                                  decoration: ShapeDecoration(
-                                    color: Colors.white.withOpacity(0.04),
-                                    shape: AppColors.squircle(24),
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: _imageBytes != null
-                                      ? Stack(
-                                          fit: StackFit.expand,
-                                          children: [
-                                            Image.memory(_imageBytes!,
-                                                fit: BoxFit.contain),
-                                            if (_isScanning)
-                                              Container(
-                                                color: Colors.black54,
-                                                child: const Column(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.center,
-                                                  children: [
-                                                    CircularProgressIndicator(
-                                                      color: AppColors.copilotBlueSky,
-                                                    ),
-                                                    SizedBox(height: 14),
-                                                    Text(
-                                                      'KasKu AI sedang membaca struk...',
-                                                      style: TextStyle(
-                                                        color: Colors.white,
-                                                        fontWeight: FontWeight.w600,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                          ],
-                                        )
-                                      : const Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              Icons.document_scanner_rounded,
-                                              size: 58,
-                                              color: AppColors.copilotBlueSky,
-                                            ),
-                                            SizedBox(height: 16),
-                                            Text(
-                                              'Arahkan ke Struk Belanja',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 17,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            SizedBox(height: 6),
-                                            Padding(
-                                              padding: EdgeInsets.symmetric(
-                                                  horizontal: 28),
-                                              child: Text(
-                                                'Ambil foto struk atau pilih dari galeri untuk ekstraksi otomatis dengan Gemini Vision.',
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  color: Colors.white70,
-                                                  fontSize: 12.5,
-                                                  height: 1.4,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                ),
-                              ),
-                            ),
-                            if (_errorMessage != null) ...[
-                              const SizedBox(height: 12),
+                      );
+                    },
+                  ),
+                ),
+
+                if (_scanResult!.items.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  CopilotSectionHeader(
+                    title: 'Rincian Item (${_scanResult!.items.length})',
+                  ),
+                  const SizedBox(height: 8),
+                  AppleCard(
+                    cornerRadius: 22,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    child: Column(
+                      children: [
+                        for (int i = 0; i < _scanResult!.items.length; i++) ...[
+                          if (i > 0)
+                            const Divider(
+                                height: 16, color: AppColors.monzoBorder),
+                          Row(
+                            children: [
                               Container(
-                                padding: const EdgeInsets.all(12),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: AppColors.monzoExpenseRed.withOpacity(0.22),
-                                  borderRadius: BorderRadius.circular(14),
+                                  color: AppColors.monzoElevated,
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  _errorMessage!,
+                                  '${_scanResult!.items[i].quantity}x',
+                                  style: AppTheme.monoAmount(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.copilotBlue,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _scanResult!.items[i].name,
                                   style: const TextStyle(
-                                      color: Colors.white, fontSize: 12),
+                                    fontSize: 13,
+                                    color: AppColors.monzoTextPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                formatRupiah(_scanResult!.items[i].price),
+                                style: AppTheme.monoAmount(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.monzoTextPrimary,
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 22),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: [
-                                _ScannerActionBtn(
-                                  icon: Icons.photo_library_rounded,
-                                  label: 'Galeri',
-                                  onTap: _isScanning
-                                      ? null
-                                      : () => _pickAndScan(ImageSource.gallery),
-                                ),
-                                PressableScale(
-                                  pressedScale: 0.92,
-                                  onTap: _isScanning
-                                      ? null
-                                      : () => _pickAndScan(ImageSource.camera),
-                                  child: Container(
-                                    width: 72,
-                                    height: 72,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                          color: Colors.white.withOpacity(0.9),
-                                          width: 3),
-                                    ),
-                                    padding: const EdgeInsets.all(5),
-                                    child: Container(
-                                      decoration: const BoxDecoration(
-                                        gradient: AppColors.monzoCoralGradient,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(
-                                        Icons.camera_alt_rounded,
-                                        color: Colors.white,
-                                        size: 27,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                _ScannerActionBtn(
-                                  icon: Icons.refresh_rounded,
-                                  label: 'Ulang',
-                                  onTap: (_imageBytes != null && !_isScanning)
-                                      ? () => _runAiScan(_imageBytes!)
-                                      : null,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+
+        // Bottom Save Bar
+        Container(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+          decoration: const BoxDecoration(
+            color: AppColors.monzoSurface,
+            border: Border(
+              top: BorderSide(color: AppColors.monzoBorder),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: CopilotSoftButton(
+                  label: 'ULANG',
+                  isPrimary: false,
+                  onTap: () => setState(() {
+                    _scanResult = null;
+                    _imageBytes = null;
+                  }),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: CopilotSoftButton(
+                  label: 'SIMPAN TRANSAKSI',
+                  icon: Icons.check_rounded,
+                  isSolid: true,
+                  onTap: _saveScannedTransaction,
+                ),
               ),
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _FeatureHintChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _FeatureHintChip({
+    required this.icon,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.monzoSurface,
+        borderRadius: BorderRadius.circular(100),
+        border: Border.all(color: AppColors.copilotBlueBorder.withOpacity(0.6)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: AppColors.copilotBlue),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: AppColors.monzoTextPrimary,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _ScannerBracketPainter extends CustomPainter {
+class _CopilotLightBracketPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
-      ..color = AppColors.copilotBlueSky
+      ..color = AppColors.copilotBlue.withOpacity(0.55)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.2
+      ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round;
 
-    const len = 26.0;
-    const pad = 12.0;
+    const len = 22.0;
+    const pad = 14.0;
 
     // Top-left
     canvas.drawLine(const Offset(pad, pad + len), const Offset(pad, pad), p);
     canvas.drawLine(const Offset(pad, pad), const Offset(pad + len, pad), p);
 
     // Top-right
-    canvas.drawLine(Offset(size.width - pad - len, pad), Offset(size.width - pad, pad), p);
-    canvas.drawLine(Offset(size.width - pad, pad), Offset(size.width - pad, pad + len), p);
+    canvas.drawLine(
+        Offset(size.width - pad - len, pad), Offset(size.width - pad, pad), p);
+    canvas.drawLine(
+        Offset(size.width - pad, pad), Offset(size.width - pad, pad + len), p);
 
     // Bottom-left
-    canvas.drawLine(Offset(pad, size.height - pad - len), Offset(pad, size.height - pad), p);
-    canvas.drawLine(Offset(pad, size.height - pad), Offset(pad + len, size.height - pad), p);
+    canvas.drawLine(Offset(pad, size.height - pad - len),
+        Offset(pad, size.height - pad), p);
+    canvas.drawLine(Offset(pad, size.height - pad),
+        Offset(pad + len, size.height - pad), p);
 
     // Bottom-right
-    canvas.drawLine(Offset(size.width - pad - len, size.height - pad), Offset(size.width - pad, size.height - pad), p);
-    canvas.drawLine(Offset(size.width - pad, size.height - pad), Offset(size.width - pad, size.height - pad - len), p);
+    canvas.drawLine(Offset(size.width - pad - len, size.height - pad),
+        Offset(size.width - pad, size.height - pad), p);
+    canvas.drawLine(Offset(size.width - pad, size.height - pad),
+        Offset(size.width - pad, size.height - pad - len), p);
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _ScannerActionBtn extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  const _ScannerActionBtn({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: onTap == null ? 0.4 : 1.0,
-      child: PressableScale(
-        onTap: onTap,
-        child: Column(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.14),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: Colors.white, size: 21),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: const TextStyle(color: Colors.white70, fontSize: 11.5),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -238,9 +238,9 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                 const SizedBox(height: 16),
 
                 if (accounts.isEmpty)
-                  AppleCard(
+                  const AppleCard(
                     cornerRadius: 22,
-                    child: const Center(
+                    child: Center(
                       child: Text(
                         'Belum ada dompet. Tambahkan dompet pertamamu sekarang.',
                         textAlign: TextAlign.center,
