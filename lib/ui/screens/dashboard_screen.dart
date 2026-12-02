@@ -27,20 +27,22 @@ class _WalletBranding {
 class _CardStackItem {
   final String id;
   final bool isCumulative;
+  final bool isLightSurface;
   final String title;
   final double balance;
   final String cardholderName;
   final _WalletBranding branding;
-  final Color cardColor;
+  final List<Color> gradientColors;
 
   const _CardStackItem({
     required this.id,
     required this.isCumulative,
+    required this.isLightSurface,
     required this.title,
     required this.balance,
     required this.cardholderName,
     required this.branding,
-    required this.cardColor,
+    required this.gradientColors,
   });
 }
 
@@ -107,25 +109,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _WalletBranding('TUNAI', acc.name.toUpperCase(), Icons.payments_rounded);
   }
 
-  Color _getCardColor(AccountModel acc) {
+  (List<Color>, bool) _getCardStyle(AccountModel acc) {
     final upper = acc.name.toUpperCase();
     final typeUpper = acc.type.toUpperCase();
+    // Set 1: Copilot Ceramic & Glass
     if (typeUpper == 'CASH' || upper.contains('TUNAI') || upper.contains('CASH')) {
-      return AppColors.monzoNavy;
+      return ([const Color(0xFFEAF2FF), const Color(0xFFDCE9FE)], true);
     }
     if (typeUpper == 'E_WALLET' ||
         upper.contains('DANA') ||
         upper.contains('GOPAY') ||
         upper.contains('OVO')) {
-      return const Color(0xFF0369A1);
+      return ([const Color(0xFF145B7A), const Color(0xFF1E789E)], false);
     }
     if (typeUpper == 'BANK' ||
         upper.contains('BRI') ||
         upper.contains('BCA') ||
         upper.contains('BANK')) {
-      return const Color(0xFF1A3A6E);
+      return ([const Color(0xFF162F56), const Color(0xFF22457A)], false);
     }
-    return AppColors.monzoNavy;
+    return ([const Color(0xFFEAF2FF), const Color(0xFFDCE9FE)], true);
   }
 
   List<_CardStackItem> _buildCardStack(
@@ -137,6 +140,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final cumulative = _CardStackItem(
       id: 'cumulative',
       isCumulative: true,
+      isLightSurface: true,
       title: 'Total Saldo',
       balance: totalBalance,
       cardholderName: holder,
@@ -145,7 +149,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'TOTAL SALDO',
         Icons.account_balance_wallet_rounded,
       ),
-      cardColor: AppColors.copilotBlue,
+      gradientColors: const [Color(0xFFFFFFFF), Color(0xFFFFFFFF)],
     );
 
     final accountCards = accounts.isEmpty
@@ -153,24 +157,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _CardStackItem(
               id: 'flex_default',
               isCumulative: false,
+              isLightSurface: true,
               title: 'KasKu Tunai',
               balance: 0.0,
               cardholderName: holder,
               branding: const _WalletBranding('TUNAI', 'KASKU TUNAI', Icons.payments_rounded),
-              cardColor: AppColors.monzoNavy,
+              gradientColors: const [Color(0xFFEAF2FF), Color(0xFFDCE9FE)],
             ),
           ]
-        : accounts
-            .map((acc) => _CardStackItem(
-                  id: 'account_${acc.id}',
-                  isCumulative: false,
-                  title: acc.name,
-                  balance: acc.balance,
-                  cardholderName: holder,
-                  branding: _getWalletBranding(acc),
-                  cardColor: _getCardColor(acc),
-                ))
-            .toList();
+        : accounts.map((acc) {
+            final (colors, isLight) = _getCardStyle(acc);
+            return _CardStackItem(
+              id: 'account_${acc.id}',
+              isCumulative: false,
+              isLightSurface: isLight,
+              title: acc.name,
+              balance: acc.balance,
+              cardholderName: holder,
+              branding: _getWalletBranding(acc),
+              gradientColors: colors,
+            );
+          }).toList();
 
     final base = [cumulative, ...accountCards];
     if (base.isEmpty) return base;
@@ -1017,17 +1024,32 @@ class _CopilotBackCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = card.isLightSurface;
+    final textColor = isLight ? AppColors.monzoTextPrimary : Colors.white;
+
     return PressableScale(
       onTap: onTap,
       child: Container(
         height: 192,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: ShapeDecoration(
-          color: card.cardColor,
-          shape: AppColors.squircle(24),
+          gradient: LinearGradient(
+            colors: card.gradientColors,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          shape: AppColors.squircle(
+            24,
+            side: BorderSide(
+              color: isLight
+                  ? Colors.white.withOpacity(0.9)
+                  : Colors.white.withOpacity(0.22),
+              width: 1.0,
+            ),
+          ),
           shadows: const [
             BoxShadow(
-              color: Color(0x22143352),
+              color: Color(0x18143352),
               blurRadius: 12,
               offset: Offset(0, 4),
             ),
@@ -1039,13 +1061,17 @@ class _CopilotBackCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(card.branding.icon, color: Colors.white.withOpacity(0.9), size: 15),
+                Icon(
+                  card.branding.icon,
+                  color: isLight ? AppColors.copilotBlueTop : Colors.white.withOpacity(0.9),
+                  size: 15,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   card.isCumulative ? 'Total Saldo KasKu' : card.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    color: textColor,
                     fontSize: 13,
                   ),
                 ),
@@ -1056,7 +1082,7 @@ class _CopilotBackCard extends StatelessWidget {
               style: AppTheme.monoAmount(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: Colors.white.withOpacity(0.92),
+                color: textColor.withOpacity(0.92),
               ),
             ),
           ],
@@ -1079,18 +1105,24 @@ class _CopilotHeroWalletCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isWhiteHero = card.isCumulative;
+    final isLight = card.isLightSurface;
 
     return Container(
       height: 194,
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
       decoration: ShapeDecoration(
-        color: isWhiteHero ? AppColors.monzoSurface : card.cardColor,
+        gradient: LinearGradient(
+          colors: card.gradientColors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         shape: AppColors.squircle(
           24,
           side: BorderSide(
-            color: isWhiteHero ? AppColors.monzoBorder : Colors.white.withOpacity(0.12),
-            width: 0.7,
+            color: isLight
+                ? (card.isCumulative ? AppColors.monzoBorder : Colors.white)
+                : Colors.white.withOpacity(0.18),
+            width: isLight ? 0.9 : 0.8,
           ),
         ),
         shadows: AppColors.copilotCardShadow,
@@ -1105,8 +1137,8 @@ class _CopilotHeroWalletCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isWhiteHero
-                      ? AppColors.copilotBlueSoft
+                  color: isLight
+                      ? (card.isCumulative ? AppColors.copilotBlueSoft : Colors.white)
                       : Colors.white.withOpacity(0.18),
                   borderRadius: BorderRadius.circular(100),
                 ),
@@ -1116,7 +1148,7 @@ class _CopilotHeroWalletCard extends StatelessWidget {
                     Icon(
                       card.branding.icon,
                       size: 13,
-                      color: isWhiteHero ? AppColors.copilotBlue : Colors.white,
+                      color: isLight ? AppColors.copilotBlue : Colors.white,
                     ),
                     const SizedBox(width: 5),
                     Text(
@@ -1125,7 +1157,7 @@ class _CopilotHeroWalletCard extends StatelessWidget {
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.5,
-                        color: isWhiteHero ? AppColors.copilotBlue : Colors.white,
+                        color: isLight ? AppColors.copilotBlue : Colors.white,
                       ),
                     ),
                   ],
@@ -1135,7 +1167,7 @@ class _CopilotHeroWalletCard extends StatelessWidget {
                 'KasKu',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: isWhiteHero ? AppColors.copilotBlueTop : Colors.white,
+                  color: isLight ? AppColors.copilotBlueTop : Colors.white,
                   fontSize: 18,
                   letterSpacing: -0.4,
                 ),
@@ -1158,7 +1190,7 @@ class _CopilotHeroWalletCard extends StatelessWidget {
                       style: AppTheme.monoAmount(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
-                        color: isWhiteHero ? AppColors.monzoTextPrimary : Colors.white,
+                        color: isLight ? AppColors.monzoTextPrimary : Colors.white,
                       ),
                     ),
                   ),
@@ -1168,8 +1200,8 @@ class _CopilotHeroWalletCard extends StatelessWidget {
                       width: 32,
                       height: 32,
                       decoration: BoxDecoration(
-                        color: isWhiteHero
-                            ? AppColors.monzoElevated
+                        color: isLight
+                            ? (card.isCumulative ? AppColors.monzoElevated : Colors.white.withOpacity(0.75))
                             : Colors.white.withOpacity(0.16),
                         shape: BoxShape.circle,
                       ),
@@ -1177,7 +1209,7 @@ class _CopilotHeroWalletCard extends StatelessWidget {
                         isBalanceVisible
                             ? Icons.visibility_rounded
                             : Icons.visibility_off_rounded,
-                        color: isWhiteHero
+                        color: isLight
                             ? AppColors.monzoTextSecondary
                             : Colors.white.withOpacity(0.9),
                         size: 16,
@@ -1191,9 +1223,9 @@ class _CopilotHeroWalletCard extends StatelessWidget {
                 card.isCumulative ? 'Akumulasi seluruh dompet aktif' : card.title,
                 style: TextStyle(
                   fontSize: 12,
-                  color: isWhiteHero
-                      ? AppColors.monzoTextTertiary
-                      : Colors.white.withOpacity(0.75),
+                  color: isLight
+                      ? AppColors.monzoTextSecondary
+                      : Colors.white.withOpacity(0.78),
                 ),
               ),
             ],
@@ -1206,7 +1238,7 @@ class _CopilotHeroWalletCard extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: 'monospace',
                   fontWeight: FontWeight.w600,
-                  color: isWhiteHero
+                  color: isLight
                       ? AppColors.monzoTextSecondary
                       : Colors.white.withOpacity(0.9),
                   letterSpacing: 1.0,
@@ -1217,9 +1249,9 @@ class _CopilotHeroWalletCard extends StatelessWidget {
                 '••••  ••••',
                 style: TextStyle(
                   fontFamily: 'monospace',
-                  color: isWhiteHero
+                  color: isLight
                       ? AppColors.monzoTextTertiary
-                      : Colors.white.withOpacity(0.7),
+                      : Colors.white.withOpacity(0.72),
                   letterSpacing: 1.5,
                   fontSize: 12,
                 ),
