@@ -230,6 +230,16 @@ Kategori yang disarankan harus salah satu dari:
         final rawName = obj['name'] as String?;
         if (rawName == null) continue;
         final modelId = rawName.replaceFirst('models/', '');
+        final lower = modelId.toLowerCase();
+        // Exclude non-chat models (embedding, image-only, tts, audio, vision-only legacy)
+        if (lower.contains('embedding') ||
+            lower.contains('aqa') ||
+            lower.contains('imagen') ||
+            lower.contains('tts') ||
+            lower.contains('robotics') ||
+            lower.contains('veo')) {
+          continue;
+        }
         final displayName = (obj['displayName'] as String?) ?? modelId;
         resultList.add(GeminiModelInfo(modelId, displayName));
       }
@@ -241,11 +251,18 @@ Kategori yang disarankan harus salah satu dari:
 
     resultList.sort((a, b) {
       int score(String id) {
-        if (id.contains('3.8')) return 6;
-        if (id.contains('3.6')) return 5;
-        if (id.contains('3.5')) return 4;
-        if (id.contains('2.5-flash')) return 3;
-        if (id.contains('flash')) return 2;
+        final l = id.toLowerCase();
+        if (l == 'gemini-flash-latest') return 10;
+        if (l.contains('flash') && !l.contains('thinking') && !l.contains('exp')) {
+          if (l.contains('4')) return 9;
+          if (l.contains('3.8') || l.contains('3.7') || l.contains('3.6')) return 8;
+          if (l.contains('3.5') || l.contains('3-')) return 7;
+          if (l.contains('2.5')) return 6;
+          return 5;
+        }
+        if (l.contains('4-argon') || l.contains('4-carbon')) return 4;
+        if (l.contains('flash')) return 3;
+        if (l.contains('pro')) return 2;
         return 1;
       }
       final cmp = score(b.id).compareTo(score(a.id));
@@ -255,20 +272,38 @@ Kategori yang disarankan harus salah satu dari:
     return resultList;
   }
 
-  static const List<String> _geminiFallbacks = [
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-    'gemini-2.0-flash',
-    'gemini-2.0-flash-lite',
-  ];
+  List<String>? _cachedLiveModels;
+  String? _cachedKeyHash;
 
-  List<String> _buildCandidateModels(String primaryModel) {
+  Future<List<String>> _resolveCandidateModels(
+      String primaryModel, String cleanKey) async {
     final clean = primaryModel.trim();
     final list = <String>[if (clean.isNotEmpty) clean];
-    for (final fb in _geminiFallbacks) {
-      if (!list.contains(fb)) list.add(fb);
+
+    // Add stable aliases first
+    for (final alias in const ['gemini-flash-latest', 'gemini-2.5-flash']) {
+      if (!list.contains(alias)) list.add(alias);
     }
-    return list;
+
+    // Dynamically discover active models for this API key (cached per key)
+    final keySig = cleanKey.length > 8 ? cleanKey.substring(cleanKey.length - 8) : cleanKey;
+    if (_cachedLiveModels == null || _cachedKeyHash != keySig) {
+      try {
+        final live = await fetchAvailableGeminiModels(cleanKey);
+        _cachedLiveModels = live.map((m) => m.id).take(6).toList();
+        _cachedKeyHash = keySig;
+      } catch (_) {
+        // Ignore discovery failure; proceed with primary & aliases
+      }
+    }
+
+    if (_cachedLiveModels != null) {
+      for (final m in _cachedLiveModels!) {
+        if (!list.contains(m)) list.add(m);
+      }
+    }
+
+    return list.take(6).toList();
   }
 
   Future<String> _postGeminiWithFallback({
@@ -282,16 +317,17 @@ Kategori yang disarankan harus salah satu dari:
       throw Exception('API Key Gemini belum diatur di Pengaturan.');
     }
 
-    final candidates = _buildCandidateModels(model);
+    final candidates = await _resolveCandidateModels(model, cleanKey);
     final body = jsonEncode(payload);
     int? lastStatus;
     String lastBody = '';
+    bool saw503 = false;
 
     for (final candidate in candidates) {
       final uri = Uri.parse(
           'https://generativelanguage.googleapis.com/v1beta/models/$candidate:generateContent?key=$cleanKey');
 
-      // Up to 2 quick attempts on transient 503/500 before falling back to next model
+      // Up to 2 quick attempts on transient 503/500 before falling back to next active model
       for (int attempt = 0; attempt < 2; attempt++) {
         final response = await http
             .post(
@@ -314,8 +350,9 @@ Kategori yang disarankan harus salah satu dari:
 
         lastStatus = response.statusCode;
         lastBody = response.body;
+        if (response.statusCode == 503) saw503 = true;
 
-        // Invalid key / permission error: stop immediately, no point retrying other models
+        // Invalid key / permission error: stop immediately
         if (response.statusCode == 400 ||
             response.statusCode == 401 ||
             response.statusCode == 403) {
@@ -326,11 +363,11 @@ Kategori yang disarankan harus salah satu dari:
         // Transient server overload (503/500): brief backoff then retry once
         if ((response.statusCode == 503 || response.statusCode == 500) &&
             attempt == 0) {
-          await Future.delayed(const Duration(milliseconds: 700));
+          await Future.delayed(const Duration(milliseconds: 600));
           continue;
         }
 
-        // Rate limited (429), unavailable (503), or deprecated/not found (404): try next fallback model
+        // 503/500/429/404 -> immediately try next live active model
         if (response.statusCode == 503 ||
             response.statusCode == 500 ||
             response.statusCode == 429 ||
@@ -342,13 +379,17 @@ Kategori yang disarankan harus salah satu dari:
       }
     }
 
-    if (lastStatus == 503) {
+    if (saw503) {
       throw Exception(
-          'Server Google Gemini sedang padat (503) di semua model cadangan. Tunggu beberapa saat lalu coba lagi.');
+          'Server Google Gemini sedang padat (503) di model aktif saat ini. Ketuk "Muat Model" lalu coba pilih model lain atau tunggu sebentar.');
     }
     if (lastStatus == 429) {
       throw Exception(
           'Kuota/rate limit API Key Gemini sedang penuh (429). Tunggu 1 menit atau ganti model di Pengaturan.');
+    }
+    if (lastStatus == 404) {
+      throw Exception(
+          'Model "$model" sudah tidak tersedia (404). Ketuk "Muat Model" di Pengaturan lalu pilih model aktif dari daftar.');
     }
     throw Exception('Gemini API Error ($lastStatus): $lastBody');
   }

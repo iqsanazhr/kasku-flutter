@@ -70,7 +70,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final models =
           await aiService.fetchAvailableGeminiModels(_geminiKeyController.text);
-      setState(() => _availableModels = models);
+      setState(() {
+        _availableModels = models;
+        if (models.isNotEmpty &&
+            !models.any((m) => m.id == _geminiModelController.text.trim())) {
+          _geminiModelController.text = models.first.id;
+        }
+      });
       TopNotif.showSuccess(
         'Model Ditemukan',
         '${models.length} model Gemini tersedia untuk API Key ini.',

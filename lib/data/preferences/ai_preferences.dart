@@ -15,7 +15,7 @@ class AiPreferences extends ChangeNotifier {
   String _geminiApiKey = '';
   String get geminiApiKey => _geminiApiKey;
 
-  String _geminiModel = 'gemini-2.5-flash';
+  String _geminiModel = 'gemini-flash-latest';
   String get geminiModel => _geminiModel;
 
   String _lmStudioUrl = 'http://10.0.2.2:1234/v1';
@@ -28,7 +28,7 @@ class AiPreferences extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _aiProvider = AiProvider.fromString(prefs.getString(_keyAiProvider) ?? 'GEMINI');
     _geminiApiKey = prefs.getString(_keyGeminiApiKey) ?? '';
-    _geminiModel = prefs.getString(_keyGeminiModel) ?? 'gemini-2.5-flash';
+    _geminiModel = prefs.getString(_keyGeminiModel) ?? 'gemini-flash-latest';
     _lmStudioUrl = prefs.getString(_keyLmStudioUrl) ?? 'http://10.0.2.2:1234/v1';
     _lmStudioModel = prefs.getString(_keyLmStudioModel) ?? 'gemma-3-4b-it';
     notifyListeners();
