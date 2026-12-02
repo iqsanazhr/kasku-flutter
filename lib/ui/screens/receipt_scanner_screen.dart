@@ -305,9 +305,10 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen>
         repo.accounts.where((a) => a.id == _selectedAccountId).firstOrNull ??
             repo.accounts.firstOrNull;
 
-    final amount =
-        double.tryParse(_amountController.text.replaceAll(',', '.').trim()) ??
-            0.0;
+    final amount = parseAmountInput(
+      _amountController.text,
+      currencyCode: CurrencyConfig.instance.currentCurrency,
+    );
     if (cat == null || acc == null || amount <= 0) {
       TopNotif.showWarning(
         'Data Belum Lengkap',

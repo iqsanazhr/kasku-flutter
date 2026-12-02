@@ -154,67 +154,72 @@ class _TopNotifBanner extends StatelessWidget {
       TopNotifType.info => (AppColors.copilotBlue, Icons.auto_awesome_rounded),
     };
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: GestureDetector(
-          onTap: onDismiss,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: ShapeDecoration(
-              color: Colors.white,
-              shape: AppColors.squircle(
-                22,
-                side: BorderSide(color: badgeColor.withOpacity(0.22), width: 0.8),
-              ),
-              shadows: AppColors.copilotCardShadow,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: badgeColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(data.icon ?? defaultIcon, color: Colors.white, size: 17),
+    return Material(
+      type: MaterialType.transparency,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: GestureDetector(
+            onTap: onDismiss,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: ShapeDecoration(
+                color: Colors.white,
+                shape: AppColors.squircle(
+                  22,
+                  side: BorderSide(color: badgeColor.withOpacity(0.22), width: 0.8),
                 ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        data.title,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.monzoTextPrimary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (data.message != null && data.message!.isNotEmpty) ...[
-                        const SizedBox(height: 1),
+                shadows: AppColors.copilotCardShadow,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: badgeColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(data.icon ?? defaultIcon, color: Colors.white, size: 17),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          data.message!,
+                          data.title,
                           style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.monzoTextSecondary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.monzoTextPrimary,
+                            decoration: TextDecoration.none,
                           ),
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        if (data.message != null && data.message!.isNotEmpty) ...[
+                          const SizedBox(height: 1),
+                          Text(
+                            data.message!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.monzoTextSecondary,
+                              decoration: TextDecoration.none,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                const Icon(Icons.close_rounded, size: 17, color: AppColors.monzoTextTertiary),
-              ],
+                  const SizedBox(width: 6),
+                  const Icon(Icons.close_rounded, size: 17, color: AppColors.monzoTextTertiary),
+                ],
+              ),
             ),
           ),
         ),

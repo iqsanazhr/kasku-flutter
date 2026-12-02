@@ -83,15 +83,16 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
   }
 
   Future<void> _saveAccount(KasKuRepository repo) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       TopNotif.showWarning('Nama Kosong', 'Masukkan nama dompet terlebih dahulu.');
       return;
     }
-    final rawVal = double.tryParse(
-          _balanceController.text.replaceAll(',', '.').trim(),
-        ) ??
-        0.0;
+    final rawVal = parseAmountInput(
+      _balanceController.text,
+      currencyCode: CurrencyConfig.instance.currentCurrency,
+    );
     final balInIdr = CurrencyConfig.instance.convertToIdr(rawVal);
     final iconName = switch (_selectedType) {
       WalletTypeOption.bank => 'account_balance',
@@ -133,13 +134,22 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(72)),
         ),
       ),
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
+                  child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -526,6 +536,11 @@ class _WalletManagerSheetState extends State<WalletManagerSheet> {
                   ],
                 ),
               ],
+            ],
+          ),
+        ),
+              ),
+              const IosKeyboardDoneBar(),
             ],
           ),
         ),

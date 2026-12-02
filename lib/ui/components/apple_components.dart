@@ -342,3 +342,101 @@ class AppleSegmentedControl<T> extends StatelessWidget {
     );
   }
 }
+
+/// Parses numeric inputs flexibly: supports plain integers (`500000`),
+/// Indonesian thousands dots (`500.000`), commas (`500,000`), and decimal currencies (`12.50`).
+double parseAmountInput(String raw, {String currencyCode = 'IDR'}) {
+  final trimmed = raw.replaceAll(RegExp(r'\s+'), '');
+  if (trimmed.isEmpty) return 0.0;
+
+  if (currencyCode == 'IDR' || currencyCode == 'JPY') {
+    final digitsOnly = trimmed.replaceAll('.', '').replaceAll(',', '');
+    return double.tryParse(digitsOnly) ?? 0.0;
+  }
+
+  // For decimal currencies: handle both "1,250.50" and "12,50"
+  if (trimmed.contains('.') && trimmed.contains(',')) {
+    return double.tryParse(trimmed.replaceAll(',', '')) ?? 0.0;
+  }
+  return double.tryParse(trimmed.replaceAll(',', '.')) ?? 0.0;
+}
+
+/// Clean iOS-style Keyboard Accessory Bar (`Selesai ✓`) so numeric keyboards
+/// on iPhone always have an immediate Done / Dismiss button right above the keypad.
+class IosKeyboardDoneBar extends StatelessWidget {
+  final String label;
+  final VoidCallback? onDone;
+
+  const IosKeyboardDoneBar({
+    super.key,
+    this.label = 'Selesai',
+    this.onDone,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboardVisible = MediaQuery.of(context).viewInsets.bottom > 0;
+    if (!keyboardVisible) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      decoration: const BoxDecoration(
+        color: AppColors.monzoSurface,
+        border: Border(
+          top: BorderSide(color: AppColors.monzoBorder, width: 0.8),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.keyboard_hide_rounded,
+            size: 16,
+            color: AppColors.monzoTextTertiary,
+          ),
+          const SizedBox(width: 6),
+          const Text(
+            'Ketuk di luar atau Selesai untuk tutup',
+            style: TextStyle(
+              fontSize: 11.5,
+              color: AppColors.monzoTextTertiary,
+            ),
+          ),
+          const Spacer(),
+          PressableScale(
+            onTap: () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              onDone?.call();
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.copilotBlue,
+                borderRadius: BorderRadius.circular(100),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.check_rounded,
+                    size: 15,
+                    color: Colors.white,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

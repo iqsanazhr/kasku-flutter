@@ -184,16 +184,18 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
               ),
 
               SafeArea(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.fromLTRB(
-                          20,
-                          14,
-                          20,
-                          bottomInset > 0 ? 18 : 24,
-                        ),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => FocusScope.of(context).unfocus(),
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: bottomInset),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
                         child: Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 440),
@@ -669,8 +671,11 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                       ),
                     ),
 
+                    const IosKeyboardDoneBar(),
+
                     // Clean Sticky Footer CTA
-                    Container(
+                    if (bottomInset == 0)
+                      Container(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
                       decoration: const BoxDecoration(
                         color: AppColors.monzoSurface,
@@ -720,6 +725,8 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                       ),
                     ),
                   ],
+                    ),
+                  ),
                 ),
               ),
             ],

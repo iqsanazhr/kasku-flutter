@@ -135,14 +135,17 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   }
 
   Future<void> _saveTransaction(KasKuRepository repo) async {
-    final title = _titleController.text.trim();
-    final rawAmount =
-        double.tryParse(_amountController.text.replaceAll(',', '.').trim()) ??
-            0.0;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final rawAmount = parseAmountInput(
+      _amountController.text,
+      currencyCode: CurrencyConfig.instance.currentCurrency,
+    );
 
-    if (title.isEmpty || rawAmount <= 0) {
+    if (rawAmount <= 0) {
       TopNotif.showWarning(
-          'Data Belum Lengkap', 'Isi keterangan dan nominal lebih dari 0.');
+        'Nominal Belum Diisi',
+        'Masukkan nominal transaksi lebih dari 0.',
+      );
       return;
     }
 
@@ -162,6 +165,10 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       );
       return;
     }
+
+    // Keterangan opsional: otomatis pakai nama kategori bila kosong
+    final typedTitle = _titleController.text.trim();
+    final title = typedTitle.isEmpty ? cat.name : typedTitle;
 
     final amountInIdr = CurrencyConfig.instance.convertToIdr(rawAmount);
 
@@ -210,21 +217,30 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     final amountAccent =
         isExpense ? AppColors.monzoTextPrimary : AppColors.monzoIncomeGreen;
 
-    return Container(
-      margin: const EdgeInsets.only(top: 48),
-      decoration: const ShapeDecoration(
-        color: AppColors.monzoBackground,
-        shape: ContinuousRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(72)),
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Container(
+        margin: const EdgeInsets.only(top: 48),
+        decoration: const ShapeDecoration(
+          color: AppColors.monzoBackground,
+          shape: ContinuousRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(72)),
+          ),
         ),
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
+                  child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -496,7 +512,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                           color: AppColors.monzoTextPrimary,
                         ),
                         decoration: const InputDecoration(
-                          hintText: 'Tambah keterangan (cth: Kopi, Makan Siang)...',
+                          hintText: 'Tambah keterangan (opsional, cth: Kopi)...',
                           hintStyle: TextStyle(
                             fontSize: 13.5,
                             color: AppColors.monzoTextTertiary,
@@ -688,6 +704,11 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   ],
                 ),
               ],
+            ],
+          ),
+        ),
+              ),
+              const IosKeyboardDoneBar(),
             ],
           ),
         ),
