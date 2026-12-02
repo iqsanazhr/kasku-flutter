@@ -1,0 +1,55 @@
+name: Build KasKu iOS (.ipa)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build Unsigned iOS IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Prepare iOS Podfile (iOS 13.0+)
+        run: |
+          flutter precache --ios
+          if [ ! -f ios/Podfile ]; then
+            flutter build ios --config-only --no-codesign || true
+          fi
+          if [ -f ios/Podfile ]; then
+            sed -i '' "s/^# *platform :ios.*/platform :ios, '13.0'/" ios/Podfile
+            sed -i '' "s/^platform :ios.*/platform :ios, '13.0'/" ios/Podfile
+          fi
+
+      - name: Build iOS Release (No Codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package KasKu.ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -r -y KasKu.ipa Payload
+          ls -lh KasKu.ipa
+
+      - name: Upload KasKu.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KasKu-iOS-IPA
+          path: build/ipa/KasKu.ipa
+          retention-days: 30

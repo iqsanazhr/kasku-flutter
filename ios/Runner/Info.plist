@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Kasku Flutter</string>
+	<string>KasKu</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -45,5 +45,16 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>KasKu membutuhkan akses kamera untuk memindai struk belanja secara otomatis dengan AI Vision.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>KasKu membutuhkan akses galeri foto untuk memilih gambar struk belanja yang akan dipindai.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>KasKu membutuhkan akses jaringan lokal jika Anda menghubungkan server AI LM Studio.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>
