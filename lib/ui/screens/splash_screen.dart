@@ -106,7 +106,26 @@ class _KasKuSplashScreenState extends State<KasKuSplashScreen>
             Center(
               child: AnimatedBuilder(
                 animation: _controller,
-                builder: (context, child) {
+                child: SizedBox(
+                  width: 224,
+                  height: 224,
+                  child: Lottie.asset(
+                    'assets/animations/kasku_splash.json',
+                    controller: _controller,
+                    fit: BoxFit.contain,
+                    frameRate: FrameRate.max,
+                    onLoaded: (composition) {
+                      _startPlayback(composition.duration);
+                    },
+                    errorBuilder: (_, __, ___) {
+                      if (!_hasStarted) {
+                        _startPlayback(const Duration(milliseconds: 1400));
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ),
+                builder: (context, lottieChild) {
                   final p = _controller.value;
                   final titleT = _curvedInterval(p, 0.36, 0.74);
                   final subT = _curvedInterval(p, 0.48, 0.86);
@@ -117,26 +136,7 @@ class _KasKuSplashScreenState extends State<KasKuSplashScreen>
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         // EffectCraft "Cobalt Momentum" 60 FPS Vector Lottie
-                        SizedBox(
-                          width: 224,
-                          height: 224,
-                          child: Lottie.asset(
-                            'assets/animations/kasku_splash.json',
-                            controller: _controller,
-                            fit: BoxFit.contain,
-                            frameRate: FrameRate.max,
-                            onLoaded: (composition) {
-                              _startPlayback(composition.duration);
-                            },
-                            errorBuilder: (_, __, ___) {
-                              if (!_hasStarted) {
-                                _startPlayback(
-                                    const Duration(milliseconds: 1400));
-                              }
-                              return const SizedBox.shrink();
-                            },
-                          ),
-                        ),
+                        lottieChild!,
                         const SizedBox(height: 6),
                         // Staggered Fable 5.2 Wordmark Entrance
                         Transform.translate(
