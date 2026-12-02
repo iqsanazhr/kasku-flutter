@@ -605,16 +605,24 @@ class _AiChatScreenState extends State<AiChatScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        msg.text,
-                                        style: TextStyle(
-                                          fontSize: 13.5,
-                                          height: 1.45,
-                                          color: isUser
-                                              ? Colors.white
-                                              : AppColors.monzoTextPrimary,
+                                      if (isUser)
+                                        Text(
+                                          msg.text,
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            height: 1.45,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      else
+                                        _MarkdownRichText(
+                                          text: msg.text,
+                                          baseStyle: const TextStyle(
+                                            fontSize: 13.5,
+                                            height: 1.48,
+                                            color: AppColors.monzoTextPrimary,
+                                          ),
                                         ),
-                                      ),
                                       if (!isUser) ...[
                                         const SizedBox(height: 6),
                                         Align(
@@ -763,6 +771,150 @@ class _AiChatScreenState extends State<AiChatScreen> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Clean lightweight Markdown renderer for AI Chat bubbles.
+/// Renders **bold**, *italic*, `code`, bullet lists (`* ` / `- `), and `###` headings
+/// cleanly without leaking raw markdown asterisks.
+class _MarkdownRichText extends StatelessWidget {
+  final String text;
+  final TextStyle baseStyle;
+
+  const _MarkdownRichText({
+    required this.text,
+    required this.baseStyle,
+  });
+
+  List<InlineSpan> _parseInline(String line, TextStyle style) {
+    final spans = <InlineSpan>[];
+    final tokenRegex = RegExp(
+      r'\*\*(.+?)\*\*|`([^`]+)`|\*([^\s*][^*]*?)\*',
+    );
+    int lastEnd = 0;
+
+    for (final match in tokenRegex.allMatches(line)) {
+      if (match.start > lastEnd) {
+        spans.add(TextSpan(
+          text: line.substring(lastEnd, match.start),
+          style: style,
+        ));
+      }
+      if (match.group(1) != null) {
+        spans.add(TextSpan(
+          text: match.group(1),
+          style: style.copyWith(fontWeight: FontWeight.w700),
+        ));
+      } else if (match.group(2) != null) {
+        spans.add(TextSpan(
+          text: ' ${match.group(2)} ',
+          style: style.copyWith(
+            fontFamily: 'monospace',
+            fontSize: (style.fontSize ?? 13.5) - 1,
+            fontWeight: FontWeight.w600,
+            color: AppColors.copilotBlueTop,
+            backgroundColor: AppColors.copilotBlueSoft,
+          ),
+        ));
+      } else if (match.group(3) != null) {
+        spans.add(TextSpan(
+          text: match.group(3),
+          style: style.copyWith(fontStyle: FontStyle.italic),
+        ));
+      }
+      lastEnd = match.end;
+    }
+
+    if (lastEnd < line.length) {
+      spans.add(TextSpan(text: line.substring(lastEnd), style: style));
+    }
+    return spans;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = text.trim().split('\n');
+    final children = <Widget>[];
+
+    for (int i = 0; i < lines.length; i++) {
+      final rawLine = lines[i];
+      final trimmed = rawLine.trim();
+
+      if (trimmed.isEmpty) {
+        children.add(const SizedBox(height: 6));
+        continue;
+      }
+
+      // Headings: ### Title / ## Title
+      final headingMatch = RegExp(r'^#{1,3}\s+(.+)$').firstMatch(trimmed);
+      if (headingMatch != null) {
+        children.add(
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 6, bottom: 2),
+            child: RichText(
+              text: TextSpan(
+                children: _parseInline(
+                  headingMatch.group(1)!,
+                  baseStyle.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: (baseStyle.fontSize ?? 13.5) + 0.5,
+                    color: AppColors.monzoTextPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        continue;
+      }
+
+      // Bullet points: "* item" or "- item"
+      final bulletMatch = RegExp(r'^[\*\-]\s+(.+)$').firstMatch(trimmed);
+      if (bulletMatch != null) {
+        children.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 2, left: 2),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '•  ',
+                  style: baseStyle.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.copilotBlue,
+                  ),
+                ),
+                Expanded(
+                  child: RichText(
+                    text: TextSpan(
+                      children: _parseInline(bulletMatch.group(1)!, baseStyle),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        continue;
+      }
+
+      children.add(
+        Padding(
+          padding: EdgeInsets.only(bottom: i == lines.length - 1 ? 0 : 3),
+          child: RichText(
+            text: TextSpan(
+              children: _parseInline(rawLine, baseStyle),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: children,
     );
   }
 }

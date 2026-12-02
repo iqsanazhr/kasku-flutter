@@ -10,6 +10,8 @@ class GeminiModelInfo {
 }
 
 class AiService {
+  String? lastWorkingGeminiModel;
+
   Future<String> testConnection({
     required AiProvider provider,
     required String geminiApiKey,
@@ -22,7 +24,10 @@ class AiService {
       AiProvider.gemini => await _callGeminiText(prompt, geminiApiKey, geminiModel),
       AiProvider.lmStudio => await _callLmStudioText(prompt, lmStudioUrl, lmStudioModel),
     };
-    return 'Koneksi berhasil! Respon: ${response.trim()}';
+    final activeTag = (provider == AiProvider.gemini && lastWorkingGeminiModel != null)
+        ? ' ($lastWorkingGeminiModel)'
+        : '';
+    return 'Koneksi berhasil$activeTag! Respon: ${response.trim()}';
   }
 
   Future<String> askFinancialAssistant({
@@ -343,6 +348,7 @@ Kategori yang disarankan harus salah satu dari:
           final text =
               cands?.firstOrNull?['content']?['parts']?[0]?['text'] as String?;
           if (text != null && text.isNotEmpty) {
+            lastWorkingGeminiModel = candidate;
             return text;
           }
           throw Exception('Respon Gemini kosong.');

@@ -92,6 +92,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _testConnection(AiService aiService, AiPreferences aiPrefs) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _isTestingConnection = true);
     try {
       final msg = await aiService.testConnection(
@@ -101,6 +102,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
         lmStudioUrl: _lmUrlController.text,
         lmStudioModel: _lmModelController.text,
       );
+      if (aiPrefs.aiProvider == AiProvider.gemini) {
+        final workingModel =
+            aiService.lastWorkingGeminiModel ?? _geminiModelController.text.trim();
+        if (workingModel.isNotEmpty) {
+          _geminiModelController.text = workingModel;
+        }
+        await aiPrefs.saveGeminiConfig(
+          _geminiKeyController.text,
+          _geminiModelController.text,
+        );
+      } else {
+        await aiPrefs.saveLmStudioConfig(
+          _lmUrlController.text,
+          _lmModelController.text,
+        );
+      }
       TopNotif.showSuccess('Tes Koneksi Berhasil', msg);
     } catch (e) {
       TopNotif.showError(
