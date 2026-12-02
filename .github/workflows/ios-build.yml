@@ -43,6 +43,7 @@ jobs:
         run: |
           mkdir -p build/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          chmod -R a+rX build/ipa/Payload
           cd build/ipa
           zip -r -y KasKu.ipa Payload
           ls -lh KasKu.ipa
