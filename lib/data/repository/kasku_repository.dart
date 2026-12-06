@@ -1,107 +1,145 @@
-import 'package:flutter/foundation.dart';
-import '../../domain/models/transaction_models.dart';
-import '../local/kasku_database.dart';
+import '../../models/transaction_models.dart';
+import '../local/kasku_local_data_source.dart';
+import '../remote/supabase_remote_data_source.dart';
 
-class KasKuRepository extends ChangeNotifier {
-  final KasKuDatabase _dbHelper;
+/// Snapshot data gabungan dari Repository untuk dikonsumsi `KasKuController`.
+class KasKuSnapshot {
+  final List<TransactionModel> transactions;
+  final List<CategoryModel> categories;
+  final List<AccountModel> accounts;
+  final bool fromOfflineCache;
 
-  KasKuRepository(this._dbHelper);
+  const KasKuSnapshot({
+    required this.transactions,
+    required this.categories,
+    required this.accounts,
+    required this.fromOfflineCache,
+  });
+}
 
-  List<TransactionModel> _transactions = [];
-  List<TransactionModel> get transactions => List.unmodifiable(_transactions);
+/// Pola Repository offline-first (Modul 14):
+/// - Membaca & menyinkronkan data dari Supabase saat online & terautentikasi.
+/// - Otomatis fallback ke cache SQLite lokal saat offline atau belum memakai Supabase.
+/// - Bebas dari `ChangeNotifier` / widget Flutter sehingga murni lapisan Data.
+class KasKuRepository {
+  final KasKuLocalDataSource localDataSource;
+  final KasKuRemoteDataSource remoteDataSource;
 
-  List<CategoryModel> _categories = [];
-  List<CategoryModel> get categories => List.unmodifiable(_categories);
+  KasKuRepository({
+    required this.localDataSource,
+    required this.remoteDataSource,
+  });
 
-  List<AccountModel> _accounts = [];
-  List<AccountModel> get accounts => List.unmodifiable(_accounts);
+  Future<KasKuSnapshot> loadAll({bool syncRemote = true}) async {
+    await localDataSource.ensureDefaultData();
 
-  bool _initialized = false;
-  bool get isInitialized => _initialized;
+    if (syncRemote && remoteDataSource.isAvailable) {
+      try {
+        final results = await Future.wait([
+          remoteDataSource.fetchCategories(),
+          remoteDataSource.fetchAccounts(),
+          remoteDataSource.fetchTransactions(),
+        ]);
+        final remoteCategories = results[0] as List<CategoryModel>;
+        final remoteAccounts = results[1] as List<AccountModel>;
+        final remoteTransactions = results[2] as List<TransactionModel>;
 
-  Future<void> init() async {
-    await _dbHelper.ensureDefaultData();
-    await refreshAll();
-    _initialized = true;
-    notifyListeners();
-  }
+        if (remoteCategories.isNotEmpty ||
+            remoteAccounts.isNotEmpty ||
+            remoteTransactions.isNotEmpty) {
+          await localDataSource.replaceCache(
+            categories: remoteCategories,
+            accounts: remoteAccounts,
+            transactions: remoteTransactions,
+          );
+        }
 
-  Future<void> refreshAll() async {
-    final db = await _dbHelper.database;
-    final txRows = await db.query('transactions', orderBy: 'date DESC');
-    final catRows = await db.query('categories', orderBy: 'name ASC');
-    final accRows = await db.query('accounts', orderBy: 'name ASC');
+        final localCats = await localDataSource.getCategories();
+        final localAccs = await localDataSource.getAccounts();
+        final localTxs = await localDataSource.getTransactions();
 
-    _transactions = txRows.map(TransactionModel.fromMap).toList();
-    _categories = catRows.map(CategoryModel.fromMap).toList();
-    _accounts = accRows.map(AccountModel.fromMap).toList();
-    notifyListeners();
+        return KasKuSnapshot(
+          transactions: localTxs,
+          categories: localCats,
+          accounts: localAccs,
+          fromOfflineCache: false,
+        );
+      } catch (_) {
+        // Fallback halus ke cache SQLite lokal saat jaringan terputus
+      }
+    }
+
+    final localTxs = await localDataSource.getTransactions();
+    final localCats = await localDataSource.getCategories();
+    final localAccs = await localDataSource.getAccounts();
+
+    return KasKuSnapshot(
+      transactions: localTxs,
+      categories: localCats,
+      accounts: localAccs,
+      fromOfflineCache: true,
+    );
   }
 
   Future<int> addTransaction(TransactionModel transaction) async {
-    final db = await _dbHelper.database;
-    final id = await db.transaction((txn) async {
-      final insertedId = await txn.insert('transactions', transaction.toMap());
-      final delta = switch (transaction.type) {
-        TransactionType.income => transaction.amount,
-        TransactionType.expense => -transaction.amount,
-        TransactionType.transfer => -transaction.amount,
-      };
-      await txn.rawUpdate(
-        'UPDATE accounts SET balance = balance + ? WHERE id = ?',
-        [delta, transaction.accountId],
-      );
-      return insertedId;
-    });
-    await refreshAll();
-    return id;
+    var txToCache = transaction;
+    if (remoteDataSource.isAvailable) {
+      try {
+        final remoteCreated = await remoteDataSource.createTransaction(transaction);
+        txToCache = remoteCreated;
+      } catch (_) {
+        // Tetap simpan secara lokal bila offline
+      }
+    }
+    return localDataSource.insertTransactionAndUpdateBalance(txToCache);
   }
 
   Future<void> deleteTransaction(TransactionModel transaction) async {
-    final db = await _dbHelper.database;
-    await db.transaction((txn) async {
-      await txn.delete('transactions', where: 'id = ?', whereArgs: [transaction.id]);
-      final delta = switch (transaction.type) {
-        TransactionType.income => -transaction.amount,
-        TransactionType.expense => transaction.amount,
-        TransactionType.transfer => transaction.amount,
-      };
-      await txn.rawUpdate(
-        'UPDATE accounts SET balance = balance + ? WHERE id = ?',
-        [delta, transaction.accountId],
-      );
-    });
-    await refreshAll();
+    if (remoteDataSource.isAvailable && transaction.id > 0) {
+      try {
+        await remoteDataSource.deleteTransaction(transaction.id);
+      } catch (_) {}
+    }
+    await localDataSource.deleteTransactionAndRevertBalance(transaction);
   }
 
   Future<int> addCategory(CategoryModel category) async {
-    final db = await _dbHelper.database;
-    final id = await db.insert('categories', category.toMap());
-    await refreshAll();
-    return id;
+    var catToCache = category;
+    if (remoteDataSource.isAvailable) {
+      try {
+        catToCache = await remoteDataSource.createCategory(category);
+      } catch (_) {}
+    }
+    return localDataSource.insertCategory(catToCache);
   }
 
   Future<int> addAccount(AccountModel account) async {
-    final db = await _dbHelper.database;
-    final id = await db.insert('accounts', account.toMap());
-    await refreshAll();
-    return id;
+    var accToCache = account;
+    if (remoteDataSource.isAvailable) {
+      try {
+        accToCache = await remoteDataSource.createAccount(account);
+      } catch (_) {}
+    }
+    return localDataSource.insertAccount(accToCache);
   }
 
   Future<void> updateAccount(AccountModel account) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'accounts',
-      account.toMap(),
-      where: 'id = ?',
-      whereArgs: [account.id],
-    );
-    await refreshAll();
+    if (remoteDataSource.isAvailable && account.id > 0) {
+      try {
+        await remoteDataSource.updateAccount(account);
+      } catch (_) {}
+    }
+    await localDataSource.updateAccount(account);
   }
 
   Future<void> deleteAccount(AccountModel account) async {
-    final db = await _dbHelper.database;
-    await db.delete('accounts', where: 'id = ?', whereArgs: [account.id]);
-    await refreshAll();
+    if (remoteDataSource.isAvailable && account.id > 0) {
+      try {
+        await remoteDataSource.deleteAccount(account.id);
+      } catch (_) {}
+    }
+    await localDataSource.deleteAccount(account);
   }
+
+  Future<void> clearLocalCache() => localDataSource.clearUserCache();
 }

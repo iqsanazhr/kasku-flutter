@@ -1,8 +1,9 @@
-import 'package:flutter/foundation.dart';
+import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/utils/currency_config.dart';
 
-class UserPreferences extends ChangeNotifier {
+/// Pengelolaan preferensi pengguna berbasis SharedPreferences + GetX reactive (Modul 10 & 08).
+class UserPreferences extends GetxController {
   static const _keyUserName = 'user_name';
   static const _keyOnboardingCompleted = 'onboarding_completed';
   static const _keyTutorialCompleted = 'tutorial_completed';
@@ -12,105 +13,102 @@ class UserPreferences extends ChangeNotifier {
   static const _keyTutorialAiChat = 'tutorial_ai_chat_completed';
   static const _keySelectedCurrency = 'selected_currency';
 
-  bool _loaded = false;
-  bool get isLoaded => _loaded;
+  final RxBool _loaded = false.obs;
+  bool get isLoaded => _loaded.value;
 
-  String _userName = '';
-  String get userName => _userName;
+  final RxString _userName = ''.obs;
+  String get userName => _userName.value;
 
-  bool _isOnboardingCompleted = false;
-  bool get isOnboardingCompleted => _isOnboardingCompleted;
+  final RxBool _isOnboardingCompleted = false.obs;
+  bool get isOnboardingCompleted => _isOnboardingCompleted.value;
 
-  bool _isTutorialCompleted = false;
-  bool get isTutorialCompleted => _isTutorialCompleted;
+  final RxBool _isTutorialCompleted = false.obs;
+  bool get isTutorialCompleted => _isTutorialCompleted.value;
 
-  bool _isTutorialTransactionsCompleted = false;
-  bool get isTutorialTransactionsCompleted => _isTutorialTransactionsCompleted;
+  final RxBool _isTutorialTransactionsCompleted = false.obs;
+  bool get isTutorialTransactionsCompleted =>
+      _isTutorialTransactionsCompleted.value;
 
-  bool _isTutorialInsightsCompleted = false;
-  bool get isTutorialInsightsCompleted => _isTutorialInsightsCompleted;
+  final RxBool _isTutorialInsightsCompleted = false.obs;
+  bool get isTutorialInsightsCompleted => _isTutorialInsightsCompleted.value;
 
-  bool _isTutorialSettingsCompleted = false;
-  bool get isTutorialSettingsCompleted => _isTutorialSettingsCompleted;
+  final RxBool _isTutorialSettingsCompleted = false.obs;
+  bool get isTutorialSettingsCompleted => _isTutorialSettingsCompleted.value;
 
-  bool _isTutorialAiChatCompleted = false;
-  bool get isTutorialAiChatCompleted => _isTutorialAiChatCompleted;
+  final RxBool _isTutorialAiChatCompleted = false.obs;
+  bool get isTutorialAiChatCompleted => _isTutorialAiChatCompleted.value;
 
-  String _selectedCurrency = 'IDR';
-  String get selectedCurrency => _selectedCurrency;
+  final RxString _selectedCurrency = 'IDR'.obs;
+  String get selectedCurrency => _selectedCurrency.value;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    _userName = prefs.getString(_keyUserName) ?? '';
-    _isOnboardingCompleted = prefs.getBool(_keyOnboardingCompleted) ?? false;
-    _isTutorialCompleted = prefs.getBool(_keyTutorialCompleted) ?? false;
-    _isTutorialTransactionsCompleted = prefs.getBool(_keyTutorialTransactions) ?? false;
-    _isTutorialInsightsCompleted = prefs.getBool(_keyTutorialInsights) ?? false;
-    _isTutorialSettingsCompleted = prefs.getBool(_keyTutorialSettings) ?? false;
-    _isTutorialAiChatCompleted = prefs.getBool(_keyTutorialAiChat) ?? false;
-    _selectedCurrency = prefs.getString(_keySelectedCurrency) ?? 'IDR';
-    CurrencyConfig.instance.setCurrentCurrency(_selectedCurrency);
-    _loaded = true;
-    notifyListeners();
+    _userName.value = prefs.getString(_keyUserName) ?? '';
+    _isOnboardingCompleted.value =
+        prefs.getBool(_keyOnboardingCompleted) ?? false;
+    _isTutorialCompleted.value = prefs.getBool(_keyTutorialCompleted) ?? false;
+    _isTutorialTransactionsCompleted.value =
+        prefs.getBool(_keyTutorialTransactions) ?? false;
+    _isTutorialInsightsCompleted.value =
+        prefs.getBool(_keyTutorialInsights) ?? false;
+    _isTutorialSettingsCompleted.value =
+        prefs.getBool(_keyTutorialSettings) ?? false;
+    _isTutorialAiChatCompleted.value =
+        prefs.getBool(_keyTutorialAiChat) ?? false;
+    _selectedCurrency.value = prefs.getString(_keySelectedCurrency) ?? 'IDR';
+    CurrencyConfig.instance.setCurrentCurrency(_selectedCurrency.value);
+    _loaded.value = true;
   }
 
   Future<void> saveSelectedCurrency(String code) async {
     final normalized = code.trim().toUpperCase();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keySelectedCurrency, normalized);
-    _selectedCurrency = normalized;
+    _selectedCurrency.value = normalized;
     CurrencyConfig.instance.setCurrentCurrency(normalized);
-    notifyListeners();
   }
 
   Future<void> saveUserName(String name) async {
     final trimmed = name.trim();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyUserName, trimmed);
-    _userName = trimmed;
-    notifyListeners();
+    _userName.value = trimmed;
   }
 
   Future<void> setOnboardingCompleted(bool completed) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyOnboardingCompleted, completed);
-    _isOnboardingCompleted = completed;
-    notifyListeners();
+    _isOnboardingCompleted.value = completed;
   }
 
   Future<void> setTutorialCompleted(bool completed) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyTutorialCompleted, completed);
-    _isTutorialCompleted = completed;
-    notifyListeners();
+    _isTutorialCompleted.value = completed;
   }
 
   Future<void> setTutorialTransactionsCompleted([bool completed = true]) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyTutorialTransactions, completed);
-    _isTutorialTransactionsCompleted = completed;
-    notifyListeners();
+    _isTutorialTransactionsCompleted.value = completed;
   }
 
   Future<void> setTutorialInsightsCompleted([bool completed = true]) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyTutorialInsights, completed);
-    _isTutorialInsightsCompleted = completed;
-    notifyListeners();
+    _isTutorialInsightsCompleted.value = completed;
   }
 
   Future<void> setTutorialSettingsCompleted([bool completed = true]) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyTutorialSettings, completed);
-    _isTutorialSettingsCompleted = completed;
-    notifyListeners();
+    _isTutorialSettingsCompleted.value = completed;
   }
 
   Future<void> setTutorialAiChatCompleted([bool completed = true]) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyTutorialAiChat, completed);
-    _isTutorialAiChatCompleted = completed;
-    notifyListeners();
+    _isTutorialAiChatCompleted.value = completed;
   }
 
   Future<void> resetTutorial() async {
@@ -120,11 +118,10 @@ class UserPreferences extends ChangeNotifier {
     await prefs.setBool(_keyTutorialInsights, false);
     await prefs.setBool(_keyTutorialSettings, false);
     await prefs.setBool(_keyTutorialAiChat, false);
-    _isTutorialCompleted = false;
-    _isTutorialTransactionsCompleted = false;
-    _isTutorialInsightsCompleted = false;
-    _isTutorialSettingsCompleted = false;
-    _isTutorialAiChatCompleted = false;
-    notifyListeners();
+    _isTutorialCompleted.value = false;
+    _isTutorialTransactionsCompleted.value = false;
+    _isTutorialInsightsCompleted.value = false;
+    _isTutorialSettingsCompleted.value = false;
+    _isTutorialAiChatCompleted.value = false;
   }
 }

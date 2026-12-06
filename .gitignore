@@ -48,6 +48,12 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+config/dev.json
+config/prod.json
+config/*.local.json
+android/key.properties
+android/app/*.jks
+android/app/*.keystore
 Thumbs.db
 desktop.ini
 *.tmp

@@ -1,0 +1,5 @@
+# Salin menjadi android/key.properties (JANGAN di-commit ke GitHub!)
+storePassword=GANTI_PASSWORD_KEYSTORE
+keyPassword=GANTI_PASSWORD_KEY
+keyAlias=upload
+storeFile=kasku-release-key.jks

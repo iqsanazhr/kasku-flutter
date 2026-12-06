@@ -158,11 +158,26 @@ Seluruh tangkapan layar aplikasi di bawah ini diambil langsung dari build terbar
 - **Splash Screen Lottie 60 FPS & Onboarding Personal**: Animasi vektor *Cobalt Momentum* berkinerja tinggi (`assets/animations/kasku_splash.json`) dilanjutkan onboarding *Copilot Light* dengan pratinjau kartu dompet secara langsung.
 - **Dashboard & Ceramic-Glass Multi-Wallet Stack**: Kartu total saldo & tumpukan rekening (Tunai, Bank, E-Wallet) yang dapat digeser, sakelar privasi saldo, ring proporsi kategori pengeluaran, serta kartu arus kas 7 hari (*Surplus/Defisit*).
 - **Riwayat & Pencarian Transaksi**: Ringkasan agregat pemasukan/pengeluaran, pencarian instan, filter (*Semua / Pengeluaran / Pemasukan*), pengelompokan per tanggal, dan pembaruan saldo dompet atomik di SQLite.
-- **Catat Transaksi Manual & AI Cepat (NLP)**: Input nominal cepat dengan dukungan toolbar keyboard iOS (`Selesai ✓`) atau ekstraksi kalimat bahasa sehari-hari otomatis menggunakan AI.
+- **Autentikasi Supabase & Sinkronisasi Offline-First (RLS)**: Register, login, logout, dan sesi persisten berbasis `AuthGate` + `AuthController` (GetX MVC) dengan sinkronisasi tabel berelasi PostgreSQL ber-**Row Level Security (`auth.uid() = user_id`)** serta cache offline otomatis di SQLite.
+- **Catat Transaksi Manual (Form Validasi) & AI Cepat (NLP)**: Input nominal cepat tervalidasi (`Form` + `TextFormField` + `Validators`) dengan dukungan toolbar keyboard iOS (`Selesai ✓`) atau ekstraksi kalimat bahasa sehari-hari otomatis menggunakan AI.
 - **Pindai Struk AI Vision (Live Camera OCR)**: Pratinjau kamera *in-app* lengkap dengan tombol *flash*, ganti kamera, galeri, serta ekstraksi item & nominal otomatis via Google Gemini Vision / LM Studio.
 - **Tren & Analisis Arus Kas**: Grafik batang arus kas Mingguan/Bulanan dan rincian persentase pengeluaran per kategori.
 - **KasKu AI Assistant (Autonomous Actions & Rich Markdown)**: Konsultasi keuangan berbasis data saldo & transaksi nyata, tampilan Markdown terformat (tebal, miring, bullet, highlight nominal), drawer riwayat sesi persisten, serta aksi otomatis (`CREATE_TRANSACTION`, `REDUCE_TRANSACTION`, `DELETE_TRANSACTION`, `CREATE_ACCOUNT`).
 - **Kurs Valas Live & Pengaturan**: Integrasi REST API `open.er-api.com` untuk 9 mata uang (`IDR`, `USD`, `EUR`, `SGD`, `MYR`, `JPY`, `GBP`, `AUD`, `SAR`), konfigurasi API Key Gemini / LM Studio, dan dukungan build `.ipa` iOS otomatis via GitHub Actions.
+
+---
+
+## 🏗️ Arsitektur & Skema Database (Standar MVC GetX + Supabase RLS)
+
+Arsitektur aplikasi mengikuti pola **MVC berlapis dengan GetX** (`View → Controller → Repository → Remote/Local Data Source`) yang mengadaptasi struktur **Modul 08, 12, 13–14, 15, dan 16** Pemrograman Mobile S1 Informatika UNSOED (`AuthGate`, `AuthController`, `AppBinding`, `KasKuRepository` offline-first, serta `Env` via `--dart-define-from-file`). Seluruh controller di `lib/controllers/` tidak mengimpor `material.dart`.
+
+| Tabel (`supabase/schema.sql` & SQLite) | Kolom Penting | Relasi & Keamanan |
+| :--- | :--- | :--- |
+| `profiles` | `id`, `email`, `full_name` | `REFERENCES auth.users(id)` + trigger auto-create + **RLS `auth.uid() = id`** |
+| `categories` | `id`, `user_id`, `name`, `icon_name`, `color_hex`, `type` | **RLS `auth.uid() = user_id`** |
+| `accounts` | `id`, `user_id`, `name`, `type`, `balance`, `icon_name` | **RLS `auth.uid() = user_id`** |
+| `transactions` | `id`, `user_id`, `title`, `amount`, `type`, `category_id`, `account_id`, `date_ms` | FK ke `categories(id)` & `accounts(id)` + **RLS `auth.uid() = user_id`** |
+| `budgets` | `id`, `user_id`, `category_id`, `monthly_limit`, `month_year` | FK ke `categories(id)` + **RLS `auth.uid() = user_id`** |
 
 ---
 
@@ -177,6 +192,8 @@ kasku-flutter/
 │   │   └── kasku_splash.json           # Animasi Lottie 60 FPS "Cobalt Momentum"
 │   └── images/
 │       └── kasku_logo.svg              # Logo Royal Cobalt Ascend Bars
+├── config/
+│   └── example.json                    # Template --dart-define-from-file (dev.json/prod.json di-gitignore)
 ├── docs/
 │   ├── motion/
 │   │   └── kasku_studio6c_v3.gif       # Preview GIF motion graphics 33 detik (EffectCraft + Blender)
@@ -185,45 +202,62 @@ kasku-flutter/
 │   │   ├── kasku_poster_a3.png         # Poster master A3 300 DPI
 │   │   └── kasku_poster_a3.pdf         # Poster A3 siap cetak (PDF)
 │   └── screenshots/                    # 11 mockup iPhone 16 Pro 1:1 + hero_showcase.png
+├── supabase/
+│   └── schema.sql                      # Skema PostgreSQL berelasi + trigger + RLS policy lengkap
 ├── lib/
+│   ├── bindings/
+│   │   └── app_binding.dart            # GetX Dependency Injection (Bindings)
+│   ├── config/
+│   │   └── env.dart                    # Pembaca --dart-define-from-file (SUPABASE_URL, ANON_KEY)
+│   ├── controllers/                    # AuthController, KasKuController, CurrencyController, AiInsightsController
 │   ├── core/
 │   │   ├── theme/                      # AppColors (Copilot Light × Royal Cobalt) & AppTheme
-│   │   └── utils/                      # CurrencyConfig & IconMapper
+│   │   └── utils/                      # CurrencyConfig, IconMapper, Validators
 │   ├── data/
-│   │   ├── local/                      # KasKuDatabase (SQLite) & ChatHistoryManager
-│   │   ├── preferences/                # UserPreferences & AiPreferences
-│   │   ├── remote/                     # AiService (Gemini/LM Studio) & CurrencyApiService
-│   │   └── repository/                 # KasKuRepository (Atomic SQLite transactions)
-│   ├── domain/
-│   │   └── models/                     # Transaction, Category, Account, Receipt, Chat models
-│   ├── providers/                      # AiInsightsProvider & CurrencyProvider
-│   ├── ui/
-│   │   ├── components/                 # BottomBar, AddTransactionSheet, WalletManager, IosKeyboardBar, TopNotif
-│   │   └── screens/                    # Splash, Onboarding, Dashboard, Transactions, Scanner, Insights, AiChat, Detail, Settings
-│   └── main.dart
+│   │   ├── local/                      # KasKuDatabase (SQLite v3 FK), SqliteKasKuLocalDataSource, ChatHistoryManager
+│   │   ├── preferences/                # UserPreferences & AiPreferences (SharedPreferences + GetX)
+│   │   ├── remote/                     # SupabaseAuthService, SupabaseKasKuRemoteDataSource, AiService, CurrencyApiService
+│   │   └── repository/                 # KasKuRepository (Online Supabase + Offline-first SQLite Cache)
+│   ├── models/                         # TransactionModel, CategoryModel, AccountModel, UserProfile (fromJson/toJson/toMap)
+│   ├── views/                          # AuthGate, LoginView, RegisterView, Splash, Onboarding, Dashboard, Transactions, Scanner, Insights, AiChat, Detail, Settings
+│   ├── widgets/                        # AddTransactionSheet (Form), WalletManagerSheet (Form), BottomBar, AppleComponents, TopNotif
+│   └── main.dart                       # Inisialisasi Supabase, Env, GetMaterialApp & AppBinding
 └── test/
-    ├── lottie_parse_test.dart          # Regression test render pixel animasi Lottie
-    └── widget_test.dart
+    ├── mock/
+    │   └── fake_kasku_data_sources.dart    # Fake Local, Fake Remote & Fake AuthService
+    ├── unit/
+    │   ├── validators_test.dart            # Unit test validator Form
+    │   ├── models_test.dart                # Unit test serialisasi JSON/Map & CurrencyConfig
+    │   └── repository_and_controllers_test.dart # Unit test Repository (online/offline) & GetX Controller
+    └── widget/
+        ├── auth_views_test.dart            # Widget test validasi LoginView & RegisterView
+        └── splash_and_lottie_test.dart     # Widget & regression test pixel Lottie 60 FPS
 ```
 
 ---
 
-## ⚡ Quick Start
+## ⚡ Quick Start & Build Rilis
 
 ```bash
-# 1. Kloning repositori & masuk ke direktori proyek
+# 1. Kloning repositori & pasang dependensi Flutter
 git clone https://github.com/iqsanazhr/kasku-flutter.git
 cd kasku-flutter
-
-# 2. Pasang dependensi Flutter
 flutter pub get
 
-# 3. Analisis statis & pengujian unit/widget
+# 2. Siapkan skema Supabase (jalankan supabase/schema.sql di SQL Editor Supabase)
+#    lalu salin config/example.json menjadi config/dev.json dan isi kredensial Anda
+cp config/example.json config/dev.json
+
+# 3. Analisis statis & pengujian otomatis (19 unit, fake repository & widget test)
 flutter analyze
 flutter test
 
-# 4. Jalankan di emulator / perangkat fisik (Android & iOS)
-flutter run
+# 4. Jalankan dengan konfigurasi Supabase (atau jalankan `flutter run` untuk Mode Lokal Offline)
+flutter run --dart-define-from-file=config/dev.json
+
+# 5. Build APK rilis teroptimasi per ABI + obfuscation (siapkan android/key.properties dari key.properties.example)
+flutter build apk --split-per-abi --obfuscate \
+  --split-debug-info=build/symbols --dart-define-from-file=config/prod.json
 ```
 
 > **Build iOS (.ipa) tanpa Mac lokal:** Push perubahan kode ke branch `main` atau jalankan workflow **Build KasKu iOS (.ipa)** secara manual di tab **Actions** GitHub untuk mengunduh artefak `KasKu-iOS-IPA`.

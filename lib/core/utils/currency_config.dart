@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 class CurrencyOption {
@@ -13,14 +13,14 @@ class CurrencyOption {
   });
 }
 
-class CurrencyConfig extends ChangeNotifier {
+class CurrencyConfig {
   static final CurrencyConfig instance = CurrencyConfig._internal();
   CurrencyConfig._internal();
 
-  String _currentCurrency = 'IDR';
-  String get currentCurrency => _currentCurrency;
+  final RxString _currentCurrency = 'IDR'.obs;
+  String get currentCurrency => _currentCurrency.value;
 
-  Map<String, double> _exchangeRatesFromUsd = {
+  final RxMap<String, double> _exchangeRatesFromUsd = <String, double>{
     'USD': 1.0,
     'IDR': 16250.0,
     'EUR': 0.92,
@@ -30,9 +30,10 @@ class CurrencyConfig extends ChangeNotifier {
     'GBP': 0.78,
     'AUD': 1.52,
     'SAR': 3.75,
-  };
+  }.obs;
 
-  Map<String, double> get exchangeRatesFromUsd => Map.unmodifiable(_exchangeRatesFromUsd);
+  Map<String, double> get exchangeRatesFromUsd =>
+      Map.unmodifiable(_exchangeRatesFromUsd);
 
   static const List<CurrencyOption> supportedCurrencies = [
     CurrencyOption(code: 'IDR', name: 'Rupiah Indonesia', symbol: 'Rp'),
@@ -48,9 +49,8 @@ class CurrencyConfig extends ChangeNotifier {
 
   void setCurrentCurrency(String code) {
     final normalized = code.trim().toUpperCase();
-    if (_currentCurrency != normalized && normalized.isNotEmpty) {
-      _currentCurrency = normalized;
-      notifyListeners();
+    if (_currentCurrency.value != normalized && normalized.isNotEmpty) {
+      _currentCurrency.value = normalized;
     }
   }
 
@@ -60,13 +60,12 @@ class CurrencyConfig extends ChangeNotifier {
       rates.forEach((k, v) {
         if (v > 0) updated[k.toUpperCase()] = v;
       });
-      _exchangeRatesFromUsd = updated;
-      notifyListeners();
+      _exchangeRatesFromUsd.assignAll(updated);
     }
   }
 
   String getSymbol([String? code]) {
-    final c = (code ?? _currentCurrency).toUpperCase();
+    final c = (code ?? _currentCurrency.value).toUpperCase();
     switch (c) {
       case 'IDR':
         return 'Rp ';
@@ -102,7 +101,7 @@ class CurrencyConfig extends ChangeNotifier {
   }
 
   double convertFromIdr(double amountInIdr, [String? targetCurrency]) {
-    final target = (targetCurrency ?? _currentCurrency).toUpperCase();
+    final target = (targetCurrency ?? _currentCurrency.value).toUpperCase();
     if (target == 'IDR') return amountInIdr;
     final idrPerUsd = _exchangeRatesFromUsd['IDR'] ?? 16250.0;
     if (idrPerUsd <= 0.0) return amountInIdr;
@@ -112,7 +111,7 @@ class CurrencyConfig extends ChangeNotifier {
   }
 
   double convertToIdr(double amountInCurrency, [String? sourceCurrency]) {
-    final source = (sourceCurrency ?? _currentCurrency).toUpperCase();
+    final source = (sourceCurrency ?? _currentCurrency.value).toUpperCase();
     if (source == 'IDR') return amountInCurrency;
     final idrPerUsd = _exchangeRatesFromUsd['IDR'] ?? 16250.0;
     final sourceRate = _exchangeRatesFromUsd[source] ?? 1.0;

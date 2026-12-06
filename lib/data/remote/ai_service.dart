@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
-import '../../domain/models/transaction_models.dart';
+import '../../models/transaction_models.dart';
 
 class GeminiModelInfo {
   final String id;

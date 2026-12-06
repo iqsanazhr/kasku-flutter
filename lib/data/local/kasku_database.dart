@@ -18,72 +18,107 @@ class KasKuDatabase {
     final path = p.join(dbPath, 'kasku_database.db');
     return openDatabase(
       path,
-      version: 2,
+      version: 3,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
       onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            amount REAL NOT NULL,
-            type TEXT NOT NULL,
-            categoryId INTEGER NOT NULL,
-            categoryName TEXT NOT NULL,
-            categoryIcon TEXT NOT NULL,
-            categoryColor INTEGER NOT NULL,
-            accountId INTEGER NOT NULL,
-            accountName TEXT NOT NULL,
-            date INTEGER NOT NULL,
-            note TEXT NOT NULL DEFAULT '',
-            receiptImagePath TEXT,
-            rawReceiptItemsJson TEXT
-          )
-        ''');
-
-        await db.execute('''
-          CREATE TABLE categories (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            iconName TEXT NOT NULL,
-            colorHex INTEGER NOT NULL,
-            type TEXT NOT NULL DEFAULT 'EXPENSE'
-          )
-        ''');
-
-        await db.execute('''
-          CREATE TABLE accounts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            type TEXT NOT NULL,
-            balance REAL NOT NULL DEFAULT 0.0,
-            iconName TEXT NOT NULL
-          )
-        ''');
-
-        await db.execute('''
-          CREATE TABLE budgets (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            categoryId INTEGER NOT NULL,
-            categoryName TEXT NOT NULL,
-            monthlyLimit REAL NOT NULL,
-            monthYear TEXT NOT NULL
-          )
-        ''');
-
-        await db.execute('''
-          CREATE TABLE ai_summaries (
-            monthYear TEXT PRIMARY KEY,
-            overallHealthScore INTEGER NOT NULL,
-            executiveSummary TEXT NOT NULL,
-            burnRateWarning TEXT NOT NULL,
-            daysUntilBudgetRunsOut INTEGER,
-            topSpendingCategoriesJson TEXT NOT NULL,
-            actionableTipsJson TEXT NOT NULL,
-            generatedAt INTEGER NOT NULL
-          )
-        ''');
-
+        await _createTables(db);
         await _seedDefaultCategories(db);
       },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 3) {
+          await db.execute('''
+            CREATE INDEX IF NOT EXISTS idx_transactions_date
+            ON transactions (date DESC)
+          ''');
+          await db.execute('''
+            CREATE INDEX IF NOT EXISTS idx_transactions_account
+            ON transactions (accountId)
+          ''');
+          await db.execute('''
+            CREATE INDEX IF NOT EXISTS idx_transactions_category
+            ON transactions (categoryId)
+          ''');
+        }
+      },
+    );
+  }
+
+  Future<void> _createTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        iconName TEXT NOT NULL,
+        colorHex INTEGER NOT NULL,
+        type TEXT NOT NULL DEFAULT 'EXPENSE'
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE accounts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL,
+        balance REAL NOT NULL DEFAULT 0.0,
+        iconName TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE transactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        amount REAL NOT NULL,
+        type TEXT NOT NULL,
+        categoryId INTEGER NOT NULL,
+        categoryName TEXT NOT NULL,
+        categoryIcon TEXT NOT NULL,
+        categoryColor INTEGER NOT NULL,
+        accountId INTEGER NOT NULL,
+        accountName TEXT NOT NULL,
+        date INTEGER NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        receiptImagePath TEXT,
+        rawReceiptItemsJson TEXT,
+        FOREIGN KEY (categoryId) REFERENCES categories (id) ON DELETE RESTRICT,
+        FOREIGN KEY (accountId) REFERENCES accounts (id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE budgets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        categoryId INTEGER NOT NULL,
+        categoryName TEXT NOT NULL,
+        monthlyLimit REAL NOT NULL,
+        monthYear TEXT NOT NULL,
+        FOREIGN KEY (categoryId) REFERENCES categories (id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE ai_summaries (
+        monthYear TEXT PRIMARY KEY,
+        overallHealthScore INTEGER NOT NULL,
+        executiveSummary TEXT NOT NULL,
+        burnRateWarning TEXT NOT NULL,
+        daysUntilBudgetRunsOut INTEGER,
+        topSpendingCategoriesJson TEXT NOT NULL,
+        actionableTipsJson TEXT NOT NULL,
+        generatedAt INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute(
+      'CREATE INDEX idx_transactions_date ON transactions (date DESC)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_transactions_account ON transactions (accountId)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_transactions_category ON transactions (categoryId)',
     );
   }
 
@@ -114,5 +149,17 @@ class KasKuDatabase {
     if (count == 0) {
       await _seedDefaultCategories(db);
     }
+  }
+
+  /// Membersihkan data transaksi & dompet pengguna saat logout agar akun
+  /// berikutnya tidak melihat cache akun sebelumnya.
+  Future<void> clearUserTables() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('transactions');
+      await txn.delete('budgets');
+      await txn.delete('accounts');
+      await txn.delete('ai_summaries');
+    });
   }
 }
